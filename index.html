@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 모든 파일은 같은 출처에서만. 바깥 주소로 가는 요청은 브라우저가 막는다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>한컷공방</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme-init.js"></script>
+</head>
+<body>
+<div class="shell">
+  <header class="bar">
+    <a class="logo" href="./">
+      <svg class="mark" viewBox="0 0 30 26" aria-hidden="true">
+        <path d="M4 2 h22 a3 3 0 0 1 3 3 v11 a3 3 0 0 1 -3 3 h-12 l-6 5 v-5 h-4 a3 3 0 0 1 -3 -3 v-11 a3 3 0 0 1 3 -3 z" fill="#FFD6C6" stroke="#2A2440" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="10" cy="10.5" r="1.8" fill="#2A2440"/><circle cx="20" cy="10.5" r="1.8" fill="#2A2440"/>
+        <path d="M11 14 q4 3 8 0" fill="none" stroke="#2A2440" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <span data-i18n="app.name">한컷공방</span>
+    </a>
+    <ol class="steps" data-i18n-attr="aria-label:steps.label">
+      <li data-step="start"><span data-i18n="step.start">시작</span></li>
+      <li data-step="edit"><span data-i18n="step.edit">편집</span></li>
+      <li data-step="check"><span data-i18n="step.check">저장</span></li>
+    </ol>
+    <div class="right">
+      <div class="seg" role="group" data-i18n-attr="aria-label:lang.label">
+        <button type="button" data-lang="ko" aria-pressed="true">KO</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <button type="button" class="themebtn" id="themeBtn" data-i18n-attr="title:theme.label"></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 시작 -->
+    <section class="view start" id="viewStart">
+      <h1 data-i18n="start.title">오늘은 어떤 한 컷을 만들까요?</h1>
+      <p class="sub" data-i18n="start.sub">사진에 글자를 얹고, 스티커와 말풍선으로 꾸며요.</p>
+      <div class="drop" id="drop" role="button" tabindex="0" data-i18n-attr="aria-label:start.dropLabel">
+        <span class="tape tl"></span><span class="tape tr"></span>
+        <span class="big" data-i18n="start.drop">사진을 여기에 붙여 주세요</span>
+        <span class="how"><span data-i18n="start.how1">끌어다 놓거나</span> <kbd>Ctrl</kbd> + <kbd>V</kbd><span data-i18n="start.how2">, 아니면</span> <span class="btn sm" data-i18n="start.pick">파일 고르기</span></span>
+        <span class="formats" data-i18n="start.formats">JPG · PNG · WEBP · 최대 40MB</span>
+      </div>
+      <button type="button" class="btn" id="sampleBtn" data-i18n="start.sample">예시 사진으로 해보기</button>
+      <div class="pending" id="pendingTpl" hidden>
+        <span id="pendingText"></span>
+        <button type="button" class="btn sm" id="pendingCancel" data-i18n="start.pendingCancel">취소</button>
+      </div>
+      <div class="tplstart" id="tplStart" hidden>
+        <h2 data-i18n="start.tplTitle">내 템플릿으로 시작</h2>
+        <ul class="tpls" id="tplStartList"></ul>
+      </div>
+      <ul class="promise">
+        <li class="chip c2" data-i18n="promise.sticker">스티커 직접 그려 붙이기</li>
+        <li class="chip c3" data-i18n="promise.bubble">말풍선·예능 자막</li>
+        <li class="chip c1" data-i18n="promise.template">내 템플릿으로 10초 만에</li>
+      </ul>
+    </section>
+
+    <!-- 편집 -->
+    <section class="view editor" id="viewEdit" hidden>
+      <div class="stage">
+        <figure class="polaroid">
+          <span class="tape top"></span>
+          <canvas id="preview" width="1080" height="1080" tabindex="0" data-i18n-attr="aria-label:edit.canvasLabel"></canvas>
+          <figcaption id="caption"></figcaption>
+        </figure>
+        <div class="memo" id="metaMemo" hidden>
+          <strong id="metaTitle"></strong>
+          <span id="metaDetail"></span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="book" id="book" data-tool="text">
+          <div class="idx" role="tablist" data-i18n-attr="aria-label:edit.tabs">
+            <button type="button" role="tab" class="t-lav" id="tab-text" aria-controls="pane-text" aria-selected="true" data-tool="text"><span data-i18n="tab.text">문구</span></button>
+            <button type="button" role="tab" class="t-peach" id="tab-bubble" aria-controls="pane-bubble" aria-selected="false" tabindex="-1" data-tool="bubble"><span data-i18n="tab.bubble">말풍선</span></button>
+            <button type="button" role="tab" class="t-mint" id="tab-sticker" aria-controls="pane-sticker" aria-selected="false" tabindex="-1" data-tool="sticker"><span data-i18n="tab.sticker">스티커</span></button>
+            <button type="button" role="tab" class="t-butter" id="tab-size" aria-controls="pane-size" aria-selected="false" tabindex="-1" data-tool="size"><span data-i18n="tab.size">사이즈</span></button>
+            <button type="button" role="tab" class="t-gray" id="tab-redact" aria-controls="pane-redact" aria-selected="false" tabindex="-1" data-tool="redact"><span data-i18n="tab.redact">가리기</span></button>
+            <button type="button" role="tab" class="t-lav" id="tab-template" aria-controls="pane-template" aria-selected="false" tabindex="-1" data-tool="template"><span data-i18n="tab.template">템플릿</span></button>
+          </div>
+
+          <!-- 문구·효과 -->
+          <div class="pane" id="pane-text" role="tabpanel" aria-labelledby="tab-text">
+            <div class="field">
+              <label for="textTop" data-i18n="text.top">위 문구</label>
+              <div class="inputwrap"><input id="textTop" class="input" type="text" maxlength="40" autocomplete="off" data-i18n-attr="placeholder:text.topPh"><small id="cntTop">0/40</small></div>
+            </div>
+            <div class="field">
+              <label for="textBottom" data-i18n="text.bottom">아래 문구</label>
+              <div class="inputwrap"><input id="textBottom" class="input" type="text" maxlength="40" autocomplete="off" data-i18n-attr="placeholder:text.bottomPh"><small id="cntBottom">0/40</small></div>
+            </div>
+            <p class="hint em-hint" data-i18n="text.emHint">*별표*로 감싼 단어는 크고 다른 색으로 강조돼요.</p>
+            <div class="row">
+              <button type="button" class="btn sm" id="suggestBtn" data-i18n="text.suggest">글자 자리 추천</button>
+              <button type="button" class="btn sm" id="compareBtn" data-i18n="text.compare">문구 여러 개 비교</button>
+            </div>
+            <fieldset class="field">
+              <legend data-i18n="text.effect">자막 효과</legend>
+              <div class="effects">
+                <label><input type="radio" name="effect" value="basic"><span class="ef ef-basic" data-i18n="effect.basic">기본</span></label>
+                <label><input type="radio" name="effect" value="shadow"><span class="ef ef-shadow" data-i18n="effect.shadow">그림자</span></label>
+                <label><input type="radio" name="effect" value="marker"><span class="ef ef-marker" data-i18n="effect.marker">형광펜</span></label>
+                <label><input type="radio" name="effect" value="tilt"><span class="ef ef-tilt" data-i18n="effect.tilt">기울임</span></label>
+                <label><input type="radio" name="effect" value="gradient"><span class="ef ef-gradient" data-i18n="effect.gradient">그라데이션</span></label>
+              </div>
+            </fieldset>
+            <div class="field two">
+              <div class="field">
+                <label for="fontSel" data-i18n="text.font">글꼴</label>
+                <select id="fontSel" class="input">
+                  <option value="gothic" data-i18n="font.gothic">굵은 고딕</option>
+                  <option value="impact" data-i18n="font.impact">임팩트</option>
+                  <option value="serif" data-i18n="font.serif">명조</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sizeRange"><span data-i18n="text.size">크기</span> <output id="sizeOut" for="sizeRange">10</output></label>
+                <input id="sizeRange" type="range" min="4" max="18" step="1" value="10">
+              </div>
+            </div>
+            <fieldset class="field">
+              <legend data-i18n="text.color">글자 색</legend>
+              <div class="row swatches">
+                <label class="swatch"><input type="radio" name="color" value="#FFFFFF"><span class="dot white"></span><span class="sr" data-i18n="color.white">흰색</span></label>
+                <label class="swatch"><input type="radio" name="color" value="#111111"><span class="dot black"></span><span class="sr" data-i18n="color.black">검정</span></label>
+                <label class="swatch"><input type="radio" name="color" value="#FFD866"><span class="dot yellow"></span><span class="sr" data-i18n="color.yellow">노랑</span></label>
+                <label class="swatch"><input type="radio" name="color" value="#FF9E80"><span class="dot peach"></span><span class="sr" data-i18n="color.peach">복숭아</span></label>
+                <label class="swatch"><input type="radio" name="color" value="#A68CFF"><span class="dot lav"></span><span class="sr" data-i18n="color.lav">라벤더</span></label>
+                <label class="switch"><input type="checkbox" id="strokeChk"><span data-i18n="text.stroke">외곽선</span></label>
+              </div>
+            </fieldset>
+            <div class="row">
+              <span class="hint" data-i18n="text.hint">사진 위 글자를 끌어서 옮길 수 있어요.</span>
+              <button type="button" class="btn sm" id="resetPosBtn" data-i18n="text.reset">글자 위치 처음으로</button>
+            </div>
+          </div>
+
+          <!-- 말풍선 -->
+          <div class="pane" id="pane-bubble" role="tabpanel" aria-labelledby="tab-bubble" hidden>
+            <div class="field">
+              <span class="flabel" data-i18n="bubble.add">말풍선 붙이기</span>
+              <div class="kinds">
+                <button type="button" class="kind" data-add-bubble="talk"><svg viewBox="0 0 40 30" aria-hidden="true"><rect x="3" y="3" width="34" height="18" rx="9" fill="#fff" stroke="#111" stroke-width="2"/><path d="M12 20 l-3 8 l9 -7" fill="#fff" stroke="#111" stroke-width="2" stroke-linejoin="round"/></svg><span data-i18n="bubble.talk">대화</span></button>
+                <button type="button" class="kind" data-add-bubble="think"><svg viewBox="0 0 40 30" aria-hidden="true"><ellipse cx="22" cy="12" rx="15" ry="9" fill="#fff" stroke="#111" stroke-width="2"/><circle cx="9" cy="23" r="3" fill="#fff" stroke="#111" stroke-width="2"/><circle cx="5" cy="27.5" r="1.6" fill="#fff" stroke="#111" stroke-width="1.6"/></svg><span data-i18n="bubble.think">생각</span></button>
+                <button type="button" class="kind" data-add-bubble="shout"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M20 1 l3 6 l7 -3 l-1 7 l8 1 l-6 5 l6 5 l-8 1 l1 6 l-7 -3 l-3 6 l-3 -6 l-7 3 l1 -6 l-8 -1 l6 -5 l-6 -5 l8 -1 l-1 -7 l7 3 z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/></svg><span data-i18n="bubble.shout">외침</span></button>
+              </div>
+            </div>
+            <div class="sublist" id="bubbleList"></div>
+            <div class="editbox" id="bubbleEdit" hidden>
+              <div class="field">
+                <label for="bubbleText" data-i18n="bubble.text">대사</label>
+                <textarea id="bubbleText" class="input" rows="2" maxlength="60"></textarea>
+              </div>
+              <div class="field two">
+                <div class="field">
+                  <label for="bubbleSize"><span data-i18n="bubble.size">글자 크기</span> <output id="bubbleSizeOut" for="bubbleSize">5</output></label>
+                  <input id="bubbleSize" type="range" min="3" max="10" step="0.5" value="5">
+                </div>
+                <fieldset class="field">
+                  <legend data-i18n="bubble.kind">모양</legend>
+                  <div class="pills small">
+                    <label><input type="radio" name="bubbleKind" value="talk"><span data-i18n="bubble.talk">대화</span></label>
+                    <label><input type="radio" name="bubbleKind" value="think"><span data-i18n="bubble.think">생각</span></label>
+                    <label><input type="radio" name="bubbleKind" value="shout"><span data-i18n="bubble.shout">외침</span></label>
+                  </div>
+                </fieldset>
+              </div>
+              <button type="button" class="btn sm" id="bubbleDel" data-i18n="bubble.delete">이 말풍선 지우기</button>
+            </div>
+            <p class="hint" data-i18n="bubble.hint">말풍선을 끌어서 옮기고, 꼬리 끝 동그라미를 끌어 말하는 사람을 가리켜요.</p>
+          </div>
+
+          <!-- 스티커 -->
+          <div class="pane" id="pane-sticker" role="tabpanel" aria-labelledby="tab-sticker" hidden>
+            <div class="field">
+              <span class="flabel" data-i18n="sticker.emoji">이모지</span>
+              <div class="emojis" id="emojiGrid"></div>
+            </div>
+            <div class="editbox" id="stickerEdit" hidden>
+              <div class="field two">
+                <div class="field">
+                  <label for="stkSize"><span data-i18n="sticker.size">크기</span> <output id="stkSizeOut" for="stkSize">18</output></label>
+                  <input id="stkSize" type="range" min="3" max="80" step="1" value="18">
+                </div>
+                <div class="field">
+                  <label for="stkRot"><span data-i18n="sticker.rot">회전</span> <output id="stkRotOut" for="stkRot">0°</output></label>
+                  <input id="stkRot" type="range" min="-180" max="180" step="1" value="0">
+                </div>
+              </div>
+              <button type="button" class="btn sm" id="stkDel" data-i18n="sticker.delete">이 스티커 떼기</button>
+            </div>
+            <div class="field">
+              <span class="flabel" data-i18n="sticker.drawer">내 스티커 서랍</span>
+              <div class="drawer" id="drawer"></div>
+              <p class="hint" id="drawerQuota"></p>
+            </div>
+            <details class="padbox" id="padBox">
+              <summary data-i18n="sticker.draw">직접 그리기</summary>
+              <div class="padwrap">
+                <canvas id="pad" width="128" height="128" data-i18n-attr="aria-label:sticker.padLabel"></canvas>
+                <div class="padtools">
+                  <div class="pills small">
+                    <label><input type="radio" name="padTool" value="pen" checked><span data-i18n="sticker.pen">펜</span></label>
+                    <label><input type="radio" name="padTool" value="eraser"><span data-i18n="sticker.eraser">지우개</span></label>
+                  </div>
+                  <div class="row swatches">
+                    <label class="swatch"><input type="radio" name="padColor" value="#2B2118" checked><span class="dot ink"></span><span class="sr" data-i18n="color.black">검정</span></label>
+                    <label class="swatch"><input type="radio" name="padColor" value="#FFD866"><span class="dot yellow"></span><span class="sr" data-i18n="color.yellow">노랑</span></label>
+                    <label class="swatch"><input type="radio" name="padColor" value="#FF9E80"><span class="dot peach"></span><span class="sr" data-i18n="color.peach">복숭아</span></label>
+                    <label class="swatch"><input type="radio" name="padColor" value="#7FC8F8"><span class="dot sky"></span><span class="sr" data-i18n="color.sky">하늘</span></label>
+                    <label class="swatch"><input type="radio" name="padColor" value="#FFFFFF"><span class="dot white"></span><span class="sr" data-i18n="color.white">흰색</span></label>
+                  </div>
+                  <label for="padSize"><span data-i18n="sticker.brush">굵기</span> <output id="padSizeOut" for="padSize">6</output></label>
+                  <input id="padSize" type="range" min="2" max="18" step="1" value="6">
+                  <div class="row">
+                    <button type="button" class="btn sm" id="padClear" data-i18n="sticker.clear">비우기</button>
+                    <button type="button" class="btn sm primary" id="padSave" data-i18n="sticker.save">서랍에 넣고 붙이기</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+            <details class="padbox" id="cutBox">
+              <summary data-i18n="sticker.cut">사진에서 오려내기</summary>
+              <div class="cutwrap">
+                <canvas id="cutCanvas" width="480" height="480" data-i18n-attr="aria-label:sticker.cutLabel"></canvas>
+                <p class="hint" data-i18n="sticker.cutHint">오려낼 부분을 한 바퀴 둘러 그려요. 오려낸 스티커는 이 브라우저의 서랍에만 저장돼요.</p>
+                <div class="row">
+                  <button type="button" class="btn sm" id="cutReset" data-i18n="sticker.cutReset">다시 그리기</button>
+                  <button type="button" class="btn sm primary" id="cutSave" data-i18n="sticker.save">서랍에 넣고 붙이기</button>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- 사이즈 -->
+          <div class="pane" id="pane-size" role="tabpanel" aria-labelledby="tab-size" hidden>
+            <fieldset class="field">
+              <legend data-i18n="size.title">비율</legend>
+              <div class="presets">
+                <label><input type="radio" name="ratio" value="1:1"><span class="pc"><b>1:1</b><small data-i18n="ratio.1:1">피드</small></span></label>
+                <label><input type="radio" name="ratio" value="4:5"><span class="pc"><b>4:5</b><small data-i18n="ratio.4:5">세로</small></span></label>
+                <label><input type="radio" name="ratio" value="9:16"><span class="pc"><b>9:16</b><small data-i18n="ratio.9:16">스토리</small></span></label>
+                <label><input type="radio" name="ratio" value="16:9"><span class="pc"><b>16:9</b><small data-i18n="ratio.16:9">썸네일</small></span></label>
+              </div>
+            </fieldset>
+            <p class="hint" data-i18n="size.pan">사진을 끌어서 보이는 부분을 고를 수 있어요.</p>
+            <button type="button" class="btn sm" id="centerBtn" data-i18n="size.center">사진 가운데로</button>
+          </div>
+
+          <!-- 가리기 -->
+          <div class="pane" id="pane-redact" role="tabpanel" aria-labelledby="tab-redact" hidden>
+            <p class="lead" data-i18n="redact.hint">사진 위에서 끌어서 가릴 곳을 덮어요.</p>
+            <p class="hint" data-i18n="redact.why">단색으로 덮어 원래 내용을 되살릴 수 없어요.</p>
+            <ul class="rlist" id="rlist" aria-live="polite"></ul>
+            <button type="button" class="btn sm" id="clearRedactBtn" data-i18n="redact.clear">모두 지우기</button>
+          </div>
+
+          <!-- 템플릿 -->
+          <div class="pane" id="pane-template" role="tabpanel" aria-labelledby="tab-template" hidden>
+            <div class="field">
+              <label for="tplName" data-i18n="tpl.name">템플릿 이름</label>
+              <div class="row nowrap">
+                <input id="tplName" class="input" type="text" maxlength="30" autocomplete="off" data-i18n-attr="placeholder:tpl.namePh">
+                <button type="button" class="btn sm primary" id="tplSave" data-i18n="tpl.save">지금 구도 저장</button>
+              </div>
+              <p class="hint" data-i18n="tpl.what">문구 자리, 자막 효과, 스티커, 말풍선, 비율을 저장해요. 사진과 가린 곳은 저장하지 않아요.</p>
+            </div>
+            <ul class="tpls" id="tplList"></ul>
+            <div class="row">
+              <button type="button" class="btn sm" id="tplImport" data-i18n="tpl.import">템플릿 파일 가져오기</button>
+            </div>
+          </div>
+
+          <div class="foot">
+            <button type="button" class="btn" id="newPhotoBtn" data-i18n="edit.newPhoto">다른 사진</button>
+            <button type="button" class="btn primary" id="toCheckBtn" data-i18n="edit.toCheck">저장하러 가기 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 저장 -->
+    <section class="view check" id="viewCheck" hidden>
+      <div class="side">
+        <figure class="polaroid tilt">
+          <span class="tape top"></span>
+          <canvas id="checkPreview" width="540" height="540"></canvas>
+          <figcaption id="checkCaption"></figcaption>
+        </figure>
+      </div>
+      <div class="checkmain">
+        <h2 data-i18n="check.title">이대로 저장할까요?</h2>
+        <p class="progress" data-i18n="check.auto">사진 속 촬영 위치 같은 숨은 정보는 저장할 때 자동으로 빠져요.</p>
+        <fieldset class="fmt">
+          <legend data-i18n="check.format">저장 형식</legend>
+          <div class="pills">
+            <label><input type="radio" name="format" value="png"><span data-i18n="check.png">PNG (선명하게)</span></label>
+            <label><input type="radio" name="format" value="jpeg"><span data-i18n="check.jpg">JPG (가볍게)</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="fmt">
+          <legend data-i18n="check.sizes">저장할 크기 (여러 개 골라도 돼요)</legend>
+          <div class="presets sizes">
+            <label><input type="checkbox" name="saveRatio" value="1:1"><span class="pc"><b>1:1</b><small data-i18n="ratio.1:1">피드</small></span></label>
+            <label><input type="checkbox" name="saveRatio" value="4:5"><span class="pc"><b>4:5</b><small data-i18n="ratio.4:5">세로</small></span></label>
+            <label><input type="checkbox" name="saveRatio" value="9:16"><span class="pc"><b>9:16</b><small data-i18n="ratio.9:16">스토리</small></span></label>
+            <label><input type="checkbox" name="saveRatio" value="16:9"><span class="pc"><b>16:9</b><small data-i18n="ratio.16:9">썸네일</small></span></label>
+          </div>
+          <p class="hint" data-i18n="check.sizesHint">글자, 스티커, 말풍선은 크기마다 알맞게 다시 놓여요.</p>
+        </fieldset>
+        <details class="inspect" id="inspect">
+          <summary><span data-i18n="check.inspect">올리기 전 점검 (선택)</span> <span class="badge note" id="inspectCount"></span></summary>
+          <ul class="items" id="checkItems"></ul>
+        </details>
+        <div class="actions">
+          <button type="button" class="btn" id="backBtn" data-i18n="check.back">편집으로 돌아가기</button>
+          <button type="button" class="btn primary" id="saveBtn" data-i18n="check.save">저장하기</button>
+        </div>
+        <div class="done" id="doneCard" hidden>
+          <strong data-i18n="done.title">저장했어요</strong>
+          <span id="doneFile"></span>
+          <span id="doneVerify"></span>
+          <div class="row">
+            <button type="button" class="btn sm" id="againBtn" data-i18n="done.again">새 사진으로 시작</button>
+            <button type="button" class="btn sm" id="editMoreBtn" data-i18n="done.edit">계속 편집하기</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="privacy">
+    <span class="dymo"><svg class="lock" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="6" width="10" height="8" rx="2" fill="currentColor"/><path d="M3.3 6V4.2a2.7 2.7 0 0 1 5.4 0V6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span data-i18n="privacy.badge">외부 전송 0건</span></span>
+    <span data-i18n="privacy.text">사진은 이 브라우저 밖으로 나가지 않아요.</span>
+    <button type="button" class="btn sm" id="cspTestBtn" data-i18n="privacy.test">직접 시험해 보기</button>
+    <span class="cspresult" id="cspResult" aria-live="polite"></span>
+  </footer>
+</div>
+
+<div class="dropoverlay" id="dropOverlay" hidden><span data-i18n="drop.overlay">여기에 놓으면 붙여요</span></div>
+<dialog class="dlg" id="compareDlg" aria-labelledby="compareTitle">
+  <div class="dlg-head">
+    <h2 id="compareTitle" data-i18n="cmp.title">문구 여러 개 비교</h2>
+    <button type="button" class="btn sm" id="cmpClose" data-i18n="cmp.close">닫기</button>
+  </div>
+  <div class="cmp-input">
+    <label for="cmpLines" data-i18n="cmp.label">한 줄에 하나씩 적어 주세요 (최대 6개)</label>
+    <textarea id="cmpLines" class="input" rows="4" data-i18n-attr="placeholder:cmp.ph"></textarea>
+    <div class="row">
+      <div class="pills small" role="radiogroup" data-i18n-attr="aria-label:cmp.target">
+        <label><input type="radio" name="cmpTarget" value="top" checked><span data-i18n="text.top">위 문구</span></label>
+        <label><input type="radio" name="cmpTarget" value="bottom"><span data-i18n="text.bottom">아래 문구</span></label>
+      </div>
+      <button type="button" class="btn sm primary" id="cmpRun" data-i18n="cmp.run">나란히 보기</button>
+    </div>
+  </div>
+  <ul class="cmp-grid" id="cmpGrid"></ul>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
+<input type="file" id="tplFile" accept="application/json,.json" hidden>
+
+<script src="js/storage.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/exif.js"></script>
+<script src="js/canvas.js"></script>
+<script src="js/template.js"></script>
+<script src="js/suggest.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+main { max-width: 820px; }
+.summary { font-weight: 700; font-size: 18px; }
+.summary.pass { color: var(--mint-ink); }
+.summary.fail { color: var(--peach-ink); }
+.results { display: grid; gap: 8px; padding-left: 1.4em; }
+.results li { padding: 8px 12px; border-radius: 12px; background: var(--sheet); border: 1.5px solid var(--line); }
+.results li.pass { border-color: var(--mint-ink); }
+.results li.fail { border-color: var(--peach-ink); background: var(--peach); color: var(--peach-ink); }
+.results small { display: block; color: var(--muted); font-family: var(--f-mono); }

@@ -1,0 +1,404 @@
+// 장면(scene)을 캔버스에 그린다. 미리보기와 저장본이 같은 함수를 쓰므로 보이는 그대로 저장된다.
+// 그리는 순서: 사진 → 스티커 → 문구 → 말풍선 → 가리기. 가리기는 항상 맨 마지막이라 무엇도 그 위를 덮지 못한다.
+// 문구·스티커·말풍선 좌표는 프레임 기준(0~1), 가린 영역은 사진 기준(0~1)이다.
+window.SC = window.SC || {};
+SC.canvas = (function () {
+  'use strict';
+  var RATIOS = { '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920], '16:9': [1920, 1080] };
+  var FAMILIES = {
+    gothic: ['900', '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'],
+    impact: ['400', 'Impact, "Arial Black", "Malgun Gothic", sans-serif'],
+    serif: ['700', 'Batang, AppleMyungjo, "Noto Serif KR", serif']
+  };
+  var EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  var BUBBLE_FAMILY = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+  var EFFECTS = ['basic', 'shadow', 'marker', 'tilt', 'gradient'];
+  var BUBBLES = ['talk', 'think', 'shout'];
+  var REDACT = '#111111';
+  var EM_SCALE = 1.4;
+
+  function size(ratio) { return RATIOS[ratio] || RATIOS['1:1']; }
+  function clamp(v, a, b) { return Math.min(Math.max(v, a), b); }
+  function font(key, px) { var f = FAMILIES[key] || FAMILIES.gothic; return f[0] + ' ' + Math.round(px) + 'px ' + f[1]; }
+  function accentFor(color) { return color === '#FFD866' ? '#FF9E80' : color === '#111111' ? '#6C4CE0' : '#FFD866'; }
+  function secondFor(color) { return color === '#FF9E80' ? '#A68CFF' : '#FF9E80'; }
+
+  /* ---------- 강조 문법: *단어* ---------- */
+  // 별표가 홀수 개면 마지막 별표는 그냥 글자로 둔다
+  function parseRuns(str) {
+    var parts = String(str).split('*');
+    if (parts.length % 2 === 0) { var last = parts.pop(); parts[parts.length - 1] += '*' + last; }
+    return parts.map(function (t, i) { return { t: t, em: i % 2 === 1 }; }).filter(function (r) { return r.t; });
+  }
+  function toWords(runs) {
+    var words = [], cur = [];
+    function push(ch, em) { var l = cur[cur.length - 1]; if (l && l.em === em) l.t += ch; else cur.push({ t: ch, em: em }); }
+    runs.forEach(function (r) {
+      Array.from(r.t).forEach(function (ch) {
+        if (/\s/.test(ch)) { if (cur.length) { words.push({ segs: cur, glue: false }); cur = []; } }
+        else push(ch, r.em);
+      });
+    });
+    if (cur.length) words.push({ segs: cur, glue: false });
+    return words;
+  }
+  function layoutText(ctx, str, fs, fontKey, maxW) {
+    var base = font(fontKey, fs), em = font(fontKey, fs * EM_SCALE);
+    function m(t, isEm) { ctx.font = isEm ? em : base; return ctx.measureText(t).width; }
+    function wordW(w) { return w.segs.reduce(function (a, s) { return a + m(s.t, s.em); }, 0); }
+    var words = [];
+    toWords(parseRuns(str)).forEach(function (w) {
+      if (wordW(w) <= maxW) { words.push(w); return; }
+      // 한 단어가 너무 길면 글자 단위로 잘라 붙인다
+      var chunk = { segs: [], glue: w.glue }, cw = 0;
+      w.segs.forEach(function (s) {
+        Array.from(s.t).forEach(function (ch) {
+          var chw = m(ch, s.em);
+          if (cw + chw > maxW && cw > 0) { words.push(chunk); chunk = { segs: [], glue: true }; cw = 0; }
+          var l = chunk.segs[chunk.segs.length - 1];
+          if (l && l.em === s.em) l.t += ch; else chunk.segs.push({ t: ch, em: s.em });
+          cw += chw;
+        });
+      });
+      if (chunk.segs.length) words.push(chunk);
+    });
+    var space = m(' ', false), lines = [], line = { words: [], w: 0 };
+    words.forEach(function (w) {
+      var ww = wordW(w), add = (line.words.length && !w.glue ? space : 0) + ww;
+      if (line.words.length && line.w + add > maxW) { lines.push(line); line = { words: [w], w: ww }; }
+      else { line.words.push(w); line.w += add; }
+    });
+    if (line.words.length) lines.push(line);
+    lines.forEach(function (l) {
+      var big = l.words.some(function (w) { return w.segs.some(function (s) { return s.em; }); });
+      l.size = big ? fs * EM_SCALE : fs;
+      l.h = l.size * 1.18;
+    });
+    return {
+      lines: lines, base: base, em: em, space: space,
+      width: lines.reduce(function (a, l) { return Math.max(a, l.w); }, 0),
+      height: lines.reduce(function (a, l) { return a + l.h; }, 0)
+    };
+  }
+
+  function drawTextBlock(ctx, W, H, t, st) {
+    var str = (t.text || '').trim();
+    if (!str) return null;
+    // 크기는 짧은 변 기준: 피드·스토리·썸네일 어디서나 같은 비중으로 보인다
+    var fs = Math.max(8, Math.min(W, H) * st.size / 100);
+    var L = layoutText(ctx, str, fs, st.font, W * 0.9);
+    if (!L.lines.length) return null;
+    var eff = EFFECTS.indexOf(st.effect) >= 0 ? st.effect : 'basic';
+    var pad = fs * 0.15;
+    var cx = clamp(t.x * W, L.width / 2 + pad, W - L.width / 2 - pad);
+    var cy = clamp(t.y * H, L.height / 2 + pad, H - L.height / 2 - pad);
+    var accent = accentFor(st.color);
+    var fill = st.color, strokeColor = st.color === '#111111' ? '#FFFFFF' : '#111111';
+    var strokeOn = st.stroke, lw = fs * 0.16, grad = null;
+    if (eff === 'marker') { fill = st.color === '#111111' ? '#FFFFFF' : '#111111'; strokeOn = false; }
+    if (eff === 'shadow') { strokeOn = true; lw = fs * 0.22; }
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (eff === 'tilt') ctx.rotate(-5 * Math.PI / 180);
+    if (eff === 'gradient') {
+      grad = ctx.createLinearGradient(0, -L.height / 2, 0, L.height / 2);
+      grad.addColorStop(0, st.color);
+      grad.addColorStop(1, secondFor(st.color));
+      strokeOn = true;
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+    var top = -L.height / 2;
+    L.lines.forEach(function (line) {
+      var baseY = top + line.h / 2 + line.size * 0.36;
+      var x = -line.w / 2;
+      if (eff === 'marker') {
+        ctx.fillStyle = st.color === '#111111' ? '#FFD866' : st.color;
+        ctx.globalAlpha = 0.92;
+        ctx.fillRect(x - pad * 1.5, top + line.h * 0.16, line.w + pad * 3, line.h * 0.74);
+        ctx.globalAlpha = 1;
+      }
+      line.words.forEach(function (w, wi) {
+        if (wi > 0 && !w.glue) x += L.space;
+        w.segs.forEach(function (s) {
+          ctx.font = s.em ? L.em : L.base;
+          var sw = ctx.measureText(s.t).width;
+          if (strokeOn) {
+            ctx.save();
+            if (eff === 'shadow') {
+              ctx.shadowColor = 'rgba(0,0,0,0.55)';
+              ctx.shadowOffsetX = fs * 0.07;
+              ctx.shadowOffsetY = fs * 0.09;
+              ctx.shadowBlur = fs * 0.05;
+            }
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = Math.max(2, lw * (s.em ? EM_SCALE : 1));
+            ctx.strokeText(s.t, x, baseY);
+            ctx.restore();
+          }
+          ctx.fillStyle = s.em ? (eff === 'marker' ? '#E0457B' : accent) : (grad || fill);
+          ctx.fillText(s.t, x, baseY);
+          x += sw;
+        });
+      });
+      top += line.h;
+    });
+    ctx.restore();
+    var extra = eff === 'tilt' ? L.width * 0.05 : 0;
+    return { x: cx - L.width / 2 - pad, y: cy - L.height / 2 - pad - extra, w: L.width + pad * 2, h: L.height + pad * 2 + extra * 2 };
+  }
+
+  /* ---------- 말풍선 ---------- */
+  function wrapPlain(ctx, text, maxW) {
+    var out = [];
+    String(text).split('\n').forEach(function (para) {
+      var words = para.split(/\s+/).filter(Boolean), line = '';
+      if (!words.length) { out.push(''); return; }
+      words.forEach(function (w) {
+        var test = line ? line + ' ' + w : w;
+        if (ctx.measureText(test).width <= maxW) { line = test; return; }
+        if (line) out.push(line);
+        if (ctx.measureText(w).width <= maxW) { line = w; return; }
+        var part = '';
+        Array.from(w).forEach(function (ch) {
+          if (part && ctx.measureText(part + ch).width > maxW) { out.push(part); part = ch; } else part += ch;
+        });
+        line = part;
+      });
+      if (line) out.push(line);
+    });
+    return out.length ? out : [''];
+  }
+  function roundRectPath(p, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    p.moveTo(x + r, y);
+    p.arcTo(x + w, y, x + w, y + h, r);
+    p.arcTo(x + w, y + h, x, y + h, r);
+    p.arcTo(x, y + h, x, y, r);
+    p.arcTo(x, y, x + w, y, r);
+    p.closePath();
+  }
+  function bubbleLayout(ctx, W, H, b) {
+    var fs = Math.max(8, Math.min(W, H) * clamp(b.size || 5, 3, 10) / 100);
+    ctx.font = '700 ' + Math.round(fs) + 'px ' + BUBBLE_FAMILY;
+    var lines = wrapPlain(ctx, (b.text || '').trim() || ' ', W * 0.42);
+    var tw = Math.max(fs * 1.6, lines.reduce(function (a, l) { return Math.max(a, ctx.measureText(l).width); }, 0));
+    var lh = fs * 1.25, th = lines.length * lh;
+    var bw = tw + fs * 1.8, bh = th + fs * 1.3;
+    var cx = clamp(b.x * W, bw / 2 + 6, W - bw / 2 - 6), cy = clamp(b.y * H, bh / 2 + 6, H - bh / 2 - 6);
+    return { fs: fs, lines: lines, lh: lh, th: th, bw: bw, bh: bh, cx: cx, cy: cy, tx: b.tx * W, ty: b.ty * H };
+  }
+  function drawBubble(ctx, W, H, b) {
+    var L = bubbleLayout(ctx, W, H, b);
+    var lw = Math.max(3, L.fs * 0.12);
+    var cx = L.cx, cy = L.cy, bw = L.bw, bh = L.bh;
+    var kind = BUBBLES.indexOf(b.kind) >= 0 ? b.kind : 'talk';
+    var dx = L.tx - cx, dy = L.ty - cy, dist = Math.hypot(dx, dy) || 1, ux = dx / dist, uy = dy / dist, px = -uy, py = ux;
+    var a = bw / 2 * (kind === 'talk' ? 1 : 1.12), bb = bh / 2 * (kind === 'talk' ? 1 : 1.2);
+    var edge = 1 / Math.sqrt((ux / a) * (ux / a) + (uy / bb) * (uy / bb)); // 몸통 가장자리까지 거리(타원 근사)
+    var hasTail = dist > edge * 1.05;
+    var body = new Path2D(), tail = new Path2D(), dots = [];
+
+    if (kind === 'talk') roundRectPath(body, cx - bw / 2, cy - bh / 2, bw, bh, Math.min(bh / 2, L.fs * 1.4));
+    else if (kind === 'think') body.ellipse(cx, cy, a, bb, 0, 0, Math.PI * 2);
+    else {
+      var n = 16;
+      for (var i = 0; i < n * 2; i++) {
+        var ang = i * Math.PI / n, r = (i % 2 ? 1.0 : 1.22) * (1 + 0.06 * Math.sin(i * 12.9898));
+        var x = cx + Math.cos(ang) * a * r, y = cy + Math.sin(ang) * bb * r;
+        if (i === 0) body.moveTo(x, y); else body.lineTo(x, y);
+      }
+      body.closePath();
+    }
+    if (hasTail) {
+      if (kind === 'think') {
+        var ex = cx + ux * edge, ey = cy + uy * edge;
+        [[0.3, 0.42], [0.65, 0.3], [1, 0.2]].forEach(function (d) {
+          dots.push({ x: ex + (L.tx - ex) * d[0], y: ey + (L.ty - ey) * d[0], r: L.fs * d[1] });
+        });
+      } else {
+        var inset = edge * 0.6, hw = Math.min(bw, bh) * 0.16;
+        var bx = cx + ux * inset, by = cy + uy * inset;
+        tail.moveTo(bx + px * hw, by + py * hw);
+        tail.lineTo(L.tx, L.ty);
+        tail.lineTo(bx - px * hw, by - py * hw);
+        tail.closePath();
+      }
+    }
+    // 테두리를 두 배 굵기로 먼저 긋고 흰색으로 채우면, 몸통과 꼬리가 이음매 없이 한 모양이 된다
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = lw * 2;
+    ctx.stroke(body);
+    if (hasTail && kind !== 'think') ctx.stroke(tail);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill(body);
+    if (hasTail && kind !== 'think') ctx.fill(tail);
+    dots.forEach(function (d) {
+      var c = new Path2D();
+      c.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.lineWidth = lw * 1.6;
+      ctx.stroke(c);
+      ctx.fill(c);
+    });
+    ctx.fillStyle = '#111111';
+    ctx.font = '700 ' + Math.round(L.fs) + 'px ' + BUBBLE_FAMILY;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    L.lines.forEach(function (ln, i) { ctx.fillText(ln, cx, cy - L.th / 2 + L.lh * (i + 0.5)); });
+    ctx.restore();
+    return { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh, tail: { x: L.tx, y: L.ty }, handle: Math.max(14, L.fs * 0.6) };
+  }
+
+  /* ---------- 스티커 ---------- */
+  var imgCache = new Map(), onImageReady = null;
+  function getImage(src) {
+    var e = imgCache.get(src);
+    if (e) return e;
+    var img = new Image();
+    e = { img: img, ready: false, sil: null };
+    e.promise = new Promise(function (resolve) {
+      img.onload = function () {
+        // 칼선 스티커처럼 흰 테두리를 두르기 위해 흰 실루엣을 미리 만들어 둔다
+        var c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        var x = c.getContext('2d');
+        x.drawImage(img, 0, 0);
+        x.globalCompositeOperation = 'source-in';
+        x.fillStyle = '#FFFFFF';
+        x.fillRect(0, 0, c.width, c.height);
+        e.sil = c;
+        e.ready = true;
+        resolve(true);
+        if (onImageReady) onImageReady();
+      };
+      img.onerror = function () { resolve(false); };
+    });
+    img.src = src;
+    imgCache.set(src, e);
+    return e;
+  }
+  function preload(scene) {
+    return Promise.all((scene.stickers || []).filter(function (s) { return s.kind === 'image'; }).map(function (s) { return getImage(s.src).promise; }));
+  }
+  function drawSticker(ctx, W, H, s) {
+    var sz = clamp(s.s, 0.03, 0.8) * Math.min(W, H), w = sz, h = sz;
+    ctx.save();
+    ctx.translate(s.x * W, s.y * H);
+    ctx.rotate((s.rot || 0) * Math.PI / 180);
+    if (s.kind === 'emoji') {
+      ctx.font = Math.round(sz * 0.86) + 'px ' + EMOJI_FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(s.emoji, 0, sz * 0.04);
+    } else {
+      var e = getImage(s.src);
+      if (e.ready) {
+        h = sz * e.img.naturalHeight / e.img.naturalWidth;
+        var o = Math.max(2, sz * 0.035);
+        for (var k = 0; k < 8; k++) {
+          var ang = k * Math.PI / 4;
+          ctx.drawImage(e.sil, -w / 2 + Math.cos(ang) * o, -h / 2 + Math.sin(ang) * o, w, h);
+        }
+        ctx.drawImage(e.img, -w / 2, -h / 2, w, h);
+      }
+    }
+    ctx.restore();
+    var r = Math.max(w, h) / 2;
+    return { x: s.x * W - r, y: s.y * H - r, w: r * 2, h: r * 2 };
+  }
+
+  /* ---------- 장면 ---------- */
+  function imageRect(scene, W, H) {
+    var b = scene.bitmap;
+    if (!b) return { dx: 0, dy: 0, dw: W, dh: H };
+    var s = Math.max(W / b.width, H / b.height);
+    var dw = b.width * s, dh = b.height * s;
+    return { dx: (W - dw) * scene.pan.x, dy: (H - dh) * scene.pan.y, dw: dw, dh: dh };
+  }
+  function redactRect(r, img) {
+    return { x: img.dx + r.x * img.dw, y: img.dy + r.y * img.dh, w: r.w * img.dw, h: r.h * img.dh };
+  }
+  function dashed(ctx, b, W, color) {
+    if (!b) return;
+    ctx.save();
+    var lw = Math.max(2, W / 300);
+    ctx.lineWidth = lw;
+    ctx.setLineDash([lw * 4, lw * 3]);
+    ctx.strokeStyle = color || '#A68CFF';
+    ctx.strokeRect(b.x - lw * 2, b.y - lw * 2, b.w + lw * 4, b.h + lw * 4);
+    ctx.restore();
+  }
+
+  function render(ctx, W, H, scene, opts) {
+    opts = opts || {};
+    var img = imageRect(scene, W, H);
+    var boxes = { texts: {}, stickers: {}, bubbles: {} };
+    ctx.save();
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = scene.bitmap ? '#FFFFFF' : (opts.placeholder || '#FFFFFF');
+    ctx.fillRect(0, 0, W, H);
+    if (scene.bitmap) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(scene.bitmap, img.dx, img.dy, img.dw, img.dh);
+    }
+    (scene.stickers || []).forEach(function (s) { boxes.stickers[s.id] = drawSticker(ctx, W, H, s); });
+    (scene.texts || []).forEach(function (t) { boxes.texts[t.id] = drawTextBlock(ctx, W, H, t, scene.style); });
+    (scene.bubbles || []).forEach(function (b) { boxes.bubbles[b.id] = drawBubble(ctx, W, H, b); });
+
+    // 가리기: 항상 맨 위, 완전히 불투명한 단색
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = REDACT;
+    (scene.redactions || []).forEach(function (r) { var rr = redactRect(r, img); ctx.fillRect(rr.x, rr.y, rr.w, rr.h); });
+
+    // 편집 중 표시 (저장본에는 그리지 않음)
+    if (opts.ui) {
+      var sel = opts.sel || {};
+      if (opts.activeText) dashed(ctx, boxes.texts[opts.activeText], W);
+      if (sel.type === 'sticker') dashed(ctx, boxes.stickers[sel.id], W, '#5CC2BC');
+      if (sel.type === 'redact' && scene.redactions[sel.index]) dashed(ctx, redactRect(scene.redactions[sel.index], img), W, '#FFD866');
+      if (sel.type === 'bubble' && boxes.bubbles[sel.id]) {
+        var bb = boxes.bubbles[sel.id];
+        dashed(ctx, bb, W, '#FF9E80');
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(bb.tail.x, bb.tail.y, bb.handle, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,158,128,0.9)';
+        ctx.fill();
+        ctx.lineWidth = Math.max(2, W / 360);
+        ctx.strokeStyle = '#111111';
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+    return { boxes: boxes, img: img };
+  }
+
+  // 저장본: 새 캔버스에 한 장으로 그린 뒤 다시 인코딩한다. 원본 파일의 숨은 정보는 이 과정에서 따라오지 않는다.
+  async function exportBlob(scene, format, quality) {
+    await preload(scene);
+    var wh = size(scene.ratio);
+    var c = document.createElement('canvas');
+    c.width = wh[0];
+    c.height = wh[1];
+    render(c.getContext('2d'), wh[0], wh[1], scene, {});
+    var type = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+    return new Promise(function (resolve, reject) {
+      c.toBlob(function (b) { if (b) resolve(b); else reject(new Error('toBlob failed')); }, type, quality || 0.92);
+    });
+  }
+
+  return {
+    RATIOS: RATIOS, REDACT: REDACT, EFFECTS: EFFECTS, BUBBLES: BUBBLES,
+    size: size, imageRect: imageRect, redactRect: redactRect, render: render, exportBlob: exportBlob,
+    parseRuns: parseRuns, preload: preload, getImage: getImage,
+    onImageReady: function (fn) { onImageReady = fn; }
+  };
+})();

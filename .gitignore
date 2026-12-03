@@ -1,0 +1,7 @@
+# 예전 기획 자료 (보안 중심 '안심 캡션' 시절, 저장소에는 올리지 않음)
+안심캡션_*.html
+
+# OS 파일
+Thumbs.db
+desktop.ini
+.DS_Store

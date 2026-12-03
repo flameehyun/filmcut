@@ -1,0 +1,262 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body>
+<title>한컷공방 기획서</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: 다이어리 속지 위 한 줄 기둥 문서. 섹션은 왼쪽 라벨 + 본문, 새 기능은 스티커 카드로 */
+:root {
+  --paper: #FBFAFF;
+  --dot: #E3DDF2;
+  --sheet: #FFFFFF;
+  --ink: #2A2440;
+  --muted: #6B6585;
+  --line: #E4DEF1;
+  --primary: #6C4CE0;
+  --mint: #C6EEDD; --mint-ink: #1D6A50;
+  --peach: #FFD6C6; --peach-ink: #9C4426;
+  --lav: #E1D8FF; --lav-ink: #4F35C2;
+  --butter: #FFEDA8; --butter-ink: #7D5A00;
+  --shadow: rgba(64, 44, 130, .16);
+  --f-display: "Jua", "Gowun Dodum", "Malgun Gothic", sans-serif;
+  --f-body: "Gowun Dodum", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #1A1624; --dot: #2A2438; --sheet: #231E30; --ink: #EEEAF8; --muted: #A79FC2; --line: #352F47; --primary: #A68CFF;
+  --mint: #1F3D33; --mint-ink: #93E0C1; --peach: #46291F; --peach-ink: #FFB59A; --lav: #2F2750; --lav-ink: #C7B8FF; --butter: #3F3519; --butter-ink: #FFD866;
+  --shadow: rgba(0, 0, 0, .5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #1A1624; --dot: #2A2438; --sheet: #231E30; --ink: #EEEAF8; --muted: #A79FC2; --line: #352F47; --primary: #A68CFF;
+  --mint: #1F3D33; --mint-ink: #93E0C1; --peach: #46291F; --peach-ink: #FFB59A; --lav: #2F2750; --lav-ink: #C7B8FF; --butter: #3F3519; --butter-ink: #FFD866;
+  --shadow: rgba(0, 0, 0, .5); color-scheme: dark }
+
+body { background-color: var(--paper); background-image: radial-gradient(var(--dot) 1.2px, transparent 1.6px); background-size: 20px 20px;
+  color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.75; }
+.wrap { max-width: 900px; margin: 0 auto; padding-block: 56px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+header { display: grid; gap: 14px; padding-bottom: 34px; border-bottom: 1.5px dashed var(--line); }
+.eyebrow { font-size: 13px; letter-spacing: .06em; color: var(--muted); }
+h1 { font-family: var(--f-display); font-weight: 400; font-size: clamp(48px, 9vw, 80px); line-height: 1; margin: 0; }
+.thesis { font-size: 20px; line-height: 1.6; margin: 0; max-width: 34em; text-wrap: balance; }
+.hl { background: linear-gradient(transparent 55%, var(--butter) 55%); padding: 0 .1em; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--muted); }
+.meta b { color: var(--ink); font-weight: 400; }
+
+section { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 32px; padding-block: 34px; border-bottom: 1.5px dashed var(--line); }
+section > h2 { font-family: var(--f-display); font-weight: 400; font-size: 19px; color: var(--primary); margin: 0; line-height: 1.3; text-wrap: balance; }
+section > div { min-width: 0; display: grid; gap: 16px; }
+section p { margin: 0; max-width: 40em; }
+h3 { font-family: var(--f-display); font-weight: 400; font-size: 22px; margin: 0; line-height: 1.3; }
+ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+code { font-family: var(--f-mono); font-size: .86em; background: var(--lav); color: var(--lav-ink); padding: .05em .35em; border-radius: 4px; }
+
+.tbl { overflow-x: auto; background: var(--sheet); border: 1.5px solid var(--line); border-radius: 16px; padding: 4px 16px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.6; }
+th, td { text-align: left; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 12.5px; color: var(--muted); font-weight: 400; }
+td:first-child { font-weight: 700; white-space: nowrap; }
+.compare td:nth-child(2) { color: var(--muted); }
+.compare th:nth-child(3) { color: var(--primary); }
+.st { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px; white-space: nowrap; }
+.st.done { background: var(--mint); color: var(--mint-ink); }
+.st.next { background: var(--lav); color: var(--lav-ink); }
+.st.later { background: var(--butter); color: var(--butter-ink); }
+
+.feature { position: relative; display: grid; gap: 10px; padding: 22px 24px; background: var(--sheet); border-radius: 18px; box-shadow: 0 0 0 4px var(--sheet), 0 10px 24px -14px var(--shadow); }
+.feature.a { border-top: 6px solid var(--peach); }
+.feature.b { border-top: 6px solid var(--lav); }
+.feature.c { border-top: 6px solid var(--mint); }
+.feature .tag { justify-self: start; font-size: 12.5px; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
+.feature.a .tag { background: var(--peach); color: var(--peach-ink); }
+.feature.b .tag { background: var(--lav); color: var(--lav-ink); }
+.feature.c .tag { background: var(--mint); color: var(--mint-ink); }
+.feature .why { font-size: 14.5px; color: var(--muted); }
+.example { font-family: var(--f-mono); font-size: 13px; line-height: 1.7; background: var(--paper); border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px 14px; overflow-x: auto; white-space: pre; color: var(--muted); }
+.example b { color: var(--peach-ink); }
+
+.news { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.new { display: grid; gap: 6px; align-content: start; padding: 16px 18px; background: var(--butter); color: var(--butter-ink); border-radius: 4px 4px 18px 4px; box-shadow: 0 8px 18px -12px var(--shadow); }
+.new:nth-child(odd) { transform: rotate(-.6deg); } .new:nth-child(even) { transform: rotate(.6deg); }
+.new b { font-family: var(--f-display); font-weight: 400; font-size: 19px; color: var(--ink); }
+.new span { font-size: 14.5px; line-height: 1.6; color: var(--ink); }
+
+.flow { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; counter-reset: s; }
+.flow li { background: var(--sheet); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 4px; font-size: 14.5px; line-height: 1.55; }
+.flow li::before { counter-increment: s; content: "단계 " counter(s); font-size: 12px; color: var(--primary); font-weight: 700; }
+
+.stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.stage { display: grid; gap: 8px; align-content: start; padding: 16px 18px; background: var(--sheet); border-radius: 16px; border: 1.5px solid var(--line); }
+.stage b { font-family: var(--f-display); font-weight: 400; font-size: 18px; }
+.stage ul { font-size: 14.5px; line-height: 1.55; }
+
+.demo { list-style: none; padding: 0; display: grid; }
+.demo li { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.demo li:last-child { border-bottom: 0; }
+.demo time { font: 500 13px var(--f-mono); color: var(--primary); padding-top: 3px; font-variant-numeric: tabular-nums; }
+
+.pitch { font-family: var(--f-display); font-weight: 400; font-size: clamp(26px, 4.4vw, 36px); line-height: 1.35; margin: 0; text-wrap: balance; }
+
+@media (max-width: 720px) { .flow, .stages, .news { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { section { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">부트캠프 개인 과제 · 이미지 텍스트 합성 도구 기획서 v3</div>
+    <h1>한컷공방</h1>
+    <p class="thesis">사진에 글자를 얹는 짤 생성기입니다. 스티커·말풍선·예능 자막으로 꾸미고, 잘 만든 구도는 <span class="hl">내 템플릿으로 남겨 다음 짤을 10초 만에</span> 만듭니다.</p>
+    <div class="meta"><span>가제 <b>한컷공방 (사진 한 컷을 꾸미는 작업실)</b></span><span>형태 <b>웹앱 (GitHub Pages)</b></span><span>개정 <b>2026-12-03</b></span></div>
+  </header>
+
+  <section>
+    <h2>무엇이 다른가</h2>
+    <div>
+      <p>기본 틀은 다른 짤 생성기와 같습니다. 차이는 기능에서 나옵니다.</p>
+      <div class="tbl"><table class="compare">
+        <thead><tr><th>항목</th><th>흔한 짤 생성기</th><th>한컷공방</th></tr></thead>
+        <tbody>
+          <tr><td>꾸미기</td><td>위·아래 글자 두 줄</td><td>직접 만든 스티커, 말풍선, 예능 자막 효과</td></tr>
+          <tr><td>다시 쓰기</td><td>매번 처음부터</td><td>내 템플릿에 저장해 사진만 바꿔 끼우기</td></tr>
+          <tr><td>문구 고르기</td><td>하나씩 바꿔 보며 비교</td><td>문구 여러 개를 한 번에 나란히 미리보기</td></tr>
+          <tr><td>글자 위치</td><td>직접 맞추기</td><td>사진에서 빈 곳을 찾아 위치와 글자색 추천</td></tr>
+          <tr><td>저장</td><td>한 번에 한 크기</td><td>피드·스토리·썸네일을 한 번에</td></tr>
+          <tr><td>안전</td><td>신경 쓰지 않음</td><td>저장할 때 위치 정보 자동 삭제 (부가 기능)</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>기본 기능</h2>
+    <div>
+      <div class="tbl"><table>
+        <thead><tr><th>기능</th><th>내용</th><th>현황</th></tr></thead>
+        <tbody>
+          <tr><td>사진 불러오기</td><td>파일 선택, 끌어다 놓기, 붙여넣기(Ctrl+V)</td><td><span class="st done">완료</span></td></tr>
+          <tr><td>짤 문구</td><td>위·아래 문구, 끌어서 위치 이동, 글꼴·크기·색·외곽선</td><td><span class="st done">완료</span></td></tr>
+          <tr><td>사이즈 프리셋</td><td><code>1:1 · 4:5 · 9:16 · 16:9</code>, 사진 끌어서 보이는 부분 고르기</td><td><span class="st done">완료</span></td></tr>
+          <tr><td>다국어 · 다크 모드</td><td>한국어 / English, 시스템 테마 + 수동 전환</td><td><span class="st done">완료</span></td></tr>
+          <tr><td>저장</td><td>PNG / JPG 내려받기</td><td><span class="st done">완료</span></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>심화 기능</h2>
+    <div>
+      <div class="feature a">
+        <span class="tag">꾸미기</span>
+        <h3>나만의 스티커·이모티콘</h3>
+        <ul>
+          <li><b>이모지 붙이기</b>: 골라서 놓고 크기·회전 조절</li>
+          <li><b>직접 그리기</b>: 128 × 128 그림판(펜·지우개·채우기), 투명 배경</li>
+          <li><b>사진에서 오려내기</b>: 올가미로 사진 일부를 잘라 흰 테두리 스티커로. 친구 얼굴, 내 고양이가 스티커가 됩니다.</li>
+          <li><b>스티커 서랍</b>: 만든 스티커를 보관해 다음 짤에도 꺼내 쓰기 (최대 30개)</li>
+        </ul>
+      </div>
+
+      <div class="feature b">
+        <span class="tag">표현</span>
+        <h3>글자 효과·말풍선</h3>
+        <ul>
+          <li><b>예능 자막 프리셋</b>: 굵은 외곽선 + 그림자, 형광펜 띠, 기울어진 자막, 두 색 그라데이션</li>
+          <li><b>한 단어 강조</b>: 별표로 감싼 단어만 크고 다른 색으로</li>
+          <li><b>말풍선</b>: 대화·생각·외침 세 가지. 글자 길이에 맞춰 크기가 늘고, 꼬리를 끌어 말하는 사람을 가리킴</li>
+          <li><b>글자 회전</b>: 자막을 살짝 기울여 예능 느낌</li>
+        </ul>
+        <div class="example">입력   월요일 *아침*의 나
+결과   월요일 <b>아침</b>의 나      ← '아침'만 1.4배, 노란색</div>
+      </div>
+
+      <div class="feature c">
+        <span class="tag">재사용</span>
+        <h3>내 템플릿 보관함</h3>
+        <ul>
+          <li>지금 짤의 구도(문구 자리, 글꼴·효과, 스티커, 말풍선, 비율)를 템플릿으로 저장</li>
+          <li>새 사진을 넣으면 같은 구도가 그대로 입혀지고, 문구만 고치면 끝</li>
+          <li>템플릿은 사진 없이 설정만 저장해서 가볍고, 파일로 내보내 친구와 나눌 수 있음</li>
+        </ul>
+        <p class="why">같은 형식의 짤을 시리즈로 만드는 사람(동아리 공지, 매주 올리는 짤)에게 특히 쓸모 있습니다.</p>
+      </div>
+
+      <h3>다른 도구에서 보기 힘든 기능</h3>
+      <div class="news">
+        <div class="new"><b>문구 여러 개 한 번에 비교</b><span>한 줄에 하나씩 문구를 적으면 같은 사진에 문구만 다른 짤이 나란히 뜹니다. 제일 웃긴 걸 골라 저장합니다.</span></div>
+        <div class="new"><b>빈 곳 자동 추천</b><span>사진을 격자로 나눠 밝기 변화가 적은 곳을 찾아 글자 자리로 추천하고, 배경 밝기에 맞춰 글자색도 골라 줍니다.</span></div>
+        <div class="new"><b>여러 크기 한 번에 저장</b><span>피드·스토리·썸네일 세 장을 한 번에. 글자와 스티커는 비율 좌표라 크기마다 알아서 다시 놓입니다.</span></div>
+        <div class="new"><b>저장할 때 위치 정보 자동 삭제</b><span>사진 속 촬영 위치는 저장본에서 항상 빠집니다. 원하면 저장 전에 점검 화면을 열어 확인할 수 있습니다. (부가 기능, 이미 구현)</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>화면 흐름</h2>
+    <div>
+      <ol class="flow">
+        <li><b>시작</b>사진 붙이기 또는 내 템플릿 고르기</li>
+        <li><b>편집</b>탭: 문구·효과 / 스티커 / 말풍선 / 사이즈 / 가리기</li>
+        <li><b>저장</b>형식·크기 고르기, 원하면 저장 전 점검</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>기술 구조</h2>
+    <div>
+      <p>HTML / CSS / 바닐라 JS, Canvas API, localStorage, GitHub Pages. 외부 라이브러리 없이 만듭니다.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>파일</th><th>역할</th><th>현황</th></tr></thead>
+        <tbody>
+          <tr><td><code>canvas.js</code></td><td>장면 그리기. 사진 → 스티커 → 문구 → 말풍선 순서로 한 장에 합침. 자막 효과 5종, 강조 문법, 말풍선 3종, 칼선 스티커</td><td><span class="st done">완료</span></td></tr>
+          <tr><td><code>template.js</code></td><td>템플릿 저장·적용·파일 내보내기/가져오기, 스티커 서랍. 가져온 파일은 모든 값을 검사해 다시 만듦</td><td><span class="st done">완료</span></td></tr>
+          <tr><td><code>app.js</code></td><td>화면 전환, 끌기·편집 조작, 그림판</td><td><span class="st done">완료</span></td></tr>
+          <tr><td><code>exif.js</code></td><td>위치 정보 탐지 (부가 기능)</td><td><span class="st done">완료</span></td></tr>
+          <tr><td><code>i18n.js</code> · <code>storage.js</code></td><td>문구 사전, 설정 저장과 손상 시 복구</td><td><span class="st done">완료</span></td></tr>
+          <tr><td><code>suggest.js</code></td><td>빈 곳 찾기, 글자색 추천</td><td><span class="st done">완료</span></td></tr>
+        </tbody>
+      </table></div>
+      <p>짤 하나는 JSON 하나(문구, 스티커, 말풍선, 효과, 비율)로 표현합니다. 템플릿은 이 JSON에서 사진만 뺀 것이라, 저장·공유가 쉽습니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>단계별 로드맵</h2>
+    <div>
+      <div class="stages">
+        <div class="stage"><b>1단계 · 기본</b><span class="st done">완료</span>
+          <ul><li>불러오기, 문구, 프리셋, 저장</li><li>다국어, 다크 모드</li><li>위치 정보 자동 삭제</li></ul></div>
+        <div class="stage"><b>2단계 · 핵심 심화</b><span class="st done">완료</span>
+          <ul><li>글자 효과·강조·말풍선</li><li>이모지·그림판 스티커</li><li>내 템플릿 보관함</li></ul></div>
+        <div class="stage"><b>3단계 · 새 기능</b><span class="st done">완료 · 자동 테스트 27개 통과</span>
+          <ul><li>문구 여러 개 비교</li><li>빈 곳 자동 추천</li><li>여러 크기 한 번에 저장</li><li>사진 오려내기 스티커</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>발표 시연 (3분)</h2>
+    <div>
+      <ol class="demo">
+        <li><time>0:00</time><span>사진을 붙이고 예능 자막 프리셋과 강조 문법으로 문구를 얹습니다.</span></li>
+        <li><time>0:40</time><span>말풍선을 붙이고 꼬리를 끌어 사진 속 고양이를 가리킵니다.</span></li>
+        <li><time>1:10</time><span>그림판으로 스티커를 그려 붙입니다.</span></li>
+        <li><time>1:40</time><span>이 구도를 템플릿으로 저장하고, 새 사진에 적용해 10초 만에 두 번째 짤을 만듭니다.</span></li>
+        <li><time>2:20</time><span>문구 세 개를 한 번에 비교해 하나를 고르고 저장합니다.</span></li>
+        <li><time>2:50</time><span>저장본에 위치 정보가 없다는 것을 한 줄로 보여주고 마무리합니다.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>발표 한 줄</h2>
+    <div>
+      <p class="pitch">잘 만든 짤 하나가 다음 짤의 틀이 됩니다.</p>
+    </div>
+  </section>
+</div>
+</body></html>
