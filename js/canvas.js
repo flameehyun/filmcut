@@ -350,9 +350,9 @@ SC.canvas = (function () {
       var e = getImage(s.src);
       if (e.ready) {
         h = sz * e.img.naturalHeight / e.img.naturalWidth;
-        var o = Math.max(2, sz * 0.035);
-        for (var k = 0; k < 8; k++) {
-          var ang = k * Math.PI / 4;
+        var o = Math.max(3, sz * 0.045); // 인스타 스티커처럼 도톰한 흰 테두리
+        for (var k = 0; k < 16; k++) {
+          var ang = k * Math.PI / 8;
           ctx.drawImage(e.sil, -w / 2 + Math.cos(ang) * o, -h / 2 + Math.sin(ang) * o, w, h);
         }
         ctx.drawImage(e.img, -w / 2, -h / 2, w, h);

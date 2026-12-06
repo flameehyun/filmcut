@@ -247,10 +247,16 @@
               </div>
             </details>
             <details class="padbox" id="cutBox">
-              <summary data-i18n="sticker.cut">사진에서 오려내기</summary>
+              <summary data-i18n="sticker.cut">사진에서 스티커 따기</summary>
               <div class="cutwrap">
+                <div class="pills small" role="radiogroup" data-i18n-attr="aria-label:sticker.cutMode">
+                  <label><input type="radio" name="cutMode" value="tap" checked><span data-i18n="sticker.modeTap">눌러서 따기</span></label>
+                  <label><input type="radio" name="cutMode" value="lasso"><span data-i18n="sticker.modeLasso">둘러 그리기</span></label>
+                </div>
                 <canvas id="cutCanvas" width="480" height="480" data-i18n-attr="aria-label:sticker.cutLabel"></canvas>
-                <p class="hint" data-i18n="sticker.cutHint">오려낼 부분을 한 바퀴 둘러 그려요. 오려낸 스티커는 이 브라우저의 서랍에만 저장돼요.</p>
+                <p class="hint" id="cutHint" data-i18n="sticker.tapHint">따고 싶은 대상의 한가운데를 눌러요. 사람·물건·동물을 배경에서 자동으로 골라 내요.</p>
+                <label class="switch" id="cutAutoRow"><input type="checkbox" id="cutAuto" checked><span data-i18n="sticker.auto">가장자리 자동으로 다듬기</span></label>
+                <p class="hint" id="cutMsg" role="status" aria-live="polite"></p>
                 <div class="row">
                   <button type="button" class="btn sm" id="cutReset" data-i18n="sticker.cutReset">다시 그리기</button>
                   <button type="button" class="btn sm primary" id="cutSave" data-i18n="sticker.save">서랍에 넣고 붙이기</button>
@@ -450,6 +456,7 @@
 <script src="js/canvas.js"></script>
 <script src="js/template.js"></script>
 <script src="js/suggest.js"></script>
+<script src="js/cutout.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -77,6 +77,7 @@
     document.documentElement.lang = l;
     document.title = I.t('app.name');
     I.apply(document);
+    syncCutMode();
     $$('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === l)); });
     if (persist) { settings.lang = l; saveSettings(); }
     refresh();
@@ -777,15 +778,41 @@
     return true;
   }
 
-  // 사진에서 오려내기: 사진 전체를 작게 보여 주고, 둘러 그린 올가미 안쪽만 잘라 스티커로 만든다
-  var cut = $('#cutCanvas'), cutCtx = cut.getContext('2d'), lasso = [], lassoOn = false;
+  // 사진에서 스티커 따기: 대상을 눌러 자동으로 고르거나, 둘러 그린 뒤 가장자리를 자동으로 다듬는다
+  var cut = $('#cutCanvas'), cutCtx = cut.getContext('2d', { willReadFrequently: true }), lasso = [], lassoOn = false;
+  var cutMask = null, cutOverlay = null;
+  function cutMode() { var r = $('input[name="cutMode"]:checked'); return r ? r.value : 'tap'; }
+  function cutMsg(key) { $('#cutMsg').textContent = key ? I.t(key) : ''; }
+  function syncCutMode() {
+    var tap = cutMode() === 'tap';
+    $('#cutHint').textContent = I.t(tap ? 'sticker.tapHint' : 'sticker.cutHint');
+    $('#cutAutoRow').hidden = tap;
+    $('#cutReset').textContent = I.t(tap ? 'sticker.tapReset' : 'sticker.cutReset');
+  }
+  function clearCut() { lasso = []; cutMask = null; cutOverlay = null; cutMsg(''); }
+  // 고른 부분 바깥은 어둡게, 경계는 흰 선으로 보여 줄 덮개를 만든다
+  function makeOverlay(m) {
+    var w = m.w, h = m.h, a = m.alpha, img = cutCtx.createImageData(w, h), d = img.data;
+    for (var i = 0; i < w * h; i++) {
+      if (a[i] >= 128) continue;
+      var j = i * 4, x = i % w;
+      var edge = (x > 0 && a[i - 1] >= 128) || (x < w - 1 && a[i + 1] >= 128) || (i >= w && a[i - w] >= 128) || (i < w * h - w && a[i + w] >= 128);
+      if (edge) { d[j] = d[j + 1] = d[j + 2] = 255; d[j + 3] = 255; }
+      else { d[j] = 14; d[j + 1] = 12; d[j + 2] = 18; d[j + 3] = 165; }
+    }
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').putImageData(img, 0, 0);
+    return c;
+  }
   function drawCut() {
     var b = scene.bitmap;
     if (!b || !$('#cutBox').open) return;
     var w = 480, h = Math.max(1, Math.round(480 * b.height / b.width));
-    if (cut.width !== w || cut.height !== h) { cut.width = w; cut.height = h; }
+    if (cut.width !== w || cut.height !== h) { cut.width = w; cut.height = h; clearCut(); }
     cutCtx.clearRect(0, 0, w, h);
     cutCtx.drawImage(b, 0, 0, w, h);
+    if (cutOverlay) { cutCtx.drawImage(cutOverlay, 0, 0); return; }
     if (lasso.length > 1) {
       cutCtx.save();
       if (!lassoOn) {
@@ -809,14 +836,54 @@
       cutCtx.restore();
     }
   }
+  // 판에 사진만 다시 그려 픽셀을 읽는다 (덮개·올가미 선이 섞이지 않게)
+  function cutPixels() {
+    cutCtx.clearRect(0, 0, cut.width, cut.height);
+    cutCtx.drawImage(scene.bitmap, 0, 0, cut.width, cut.height);
+    return cutCtx.getImageData(0, 0, cut.width, cut.height);
+  }
+  function setMask(m) {
+    cutMask = m;
+    cutOverlay = m ? makeOverlay(m) : null;
+    drawCut();
+  }
   function cutPoint(e) {
     var r = cut.getBoundingClientRect();
     return { x: clamp((e.clientX - r.left) / r.width * cut.width, 0, cut.width), y: clamp((e.clientY - r.top) / r.height * cut.height, 0, cut.height) };
   }
+  function tapCut(p) {
+    cutMsg('sticker.working');
+    // 안내 문구가 먼저 보이도록 한 박자 쉬고 계산
+    setTimeout(function () {
+      var m = SC.cutout.fromTap(cutPixels(), p.x, p.y);
+      setMask(m);
+      cutMsg(m ? 'sticker.tapDone' : 'sticker.tapNone');
+    }, 30);
+  }
+  function lassoCut() {
+    var w = cut.width, h = cut.height, c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var x = c.getContext('2d', { willReadFrequently: true });
+    x.beginPath();
+    lasso.forEach(function (p, i) { if (i) x.lineTo(p.x, p.y); else x.moveTo(p.x, p.y); });
+    x.closePath();
+    x.fill();
+    var d = x.getImageData(0, 0, w, h).data, inside = new Uint8Array(w * h);
+    for (var i = 0; i < inside.length; i++) inside[i] = d[i * 4 + 3] > 127 ? 1 : 0;
+    cutMsg('sticker.working');
+    setTimeout(function () {
+      var m = SC.cutout.fromLasso(cutPixels(), inside);
+      setMask(m);
+      cutMsg(m ? 'sticker.autoDone' : 'sticker.autoNone');
+    }, 30);
+  }
   cut.addEventListener('pointerdown', function (e) {
     if (!scene.bitmap) return;
+    var p = cutPoint(e);
+    if (cutMode() === 'tap') { cutMask = null; cutOverlay = null; tapCut(p); return; }
     capture(cut, e);
-    lasso = [cutPoint(e)];
+    cutMask = null; cutOverlay = null; cutMsg('');
+    lasso = [p];
     lassoOn = true;
     drawCut();
   });
@@ -825,40 +892,72 @@
     var p = cutPoint(e), l = lasso[lasso.length - 1];
     if (Math.hypot(p.x - l.x, p.y - l.y) > 2) { lasso.push(p); drawCut(); }
   });
-  function cutEnd() { if (lassoOn) { lassoOn = false; drawCut(); } }
+  function cutEnd() {
+    if (!lassoOn) return;
+    lassoOn = false;
+    drawCut();
+    if (lasso.length >= 3 && $('#cutAuto').checked) lassoCut();
+  }
   cut.addEventListener('pointerup', cutEnd);
   cut.addEventListener('pointercancel', cutEnd);
-  $('#cutBox').addEventListener('toggle', drawCut);
-  $('#cutReset').addEventListener('click', function () { lasso = []; drawCut(); });
+  $('#cutBox').addEventListener('toggle', function () { syncCutMode(); drawCut(); });
+  $$('input[name="cutMode"]').forEach(function (r) { r.addEventListener('change', function () { clearCut(); syncCutMode(); drawCut(); }); });
+  $('#cutAuto').addEventListener('change', function () {
+    if (!$('#cutAuto').checked) { cutMask = null; cutOverlay = null; cutMsg(''); drawCut(); }
+    else if (lasso.length >= 3) lassoCut();
+  });
+  $('#cutReset').addEventListener('click', function () { clearCut(); drawCut(); });
   $('#cutSave').addEventListener('click', function () {
     var b = scene.bitmap;
     if (!b) return;
-    var xs = lasso.map(function (p) { return p.x; }), ys = lasso.map(function (p) { return p.y; });
-    var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs), minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
-    if (lasso.length < 3 || maxX - minX < 8 || maxY - minY < 8) { toast(I.t('sticker.cutEmpty')); return; }
-    var k = b.width / cut.width; // 오려내기 판 좌표 → 원본 사진 좌표
-    var bx = minX * k, by = minY * k, bw = (maxX - minX) * k, bh = (maxY - minY) * k;
-    var side = 200, src = null;
+    var k = b.width / cut.width; // 판 좌표 → 원본 사진 좌표
+    var bx, by, bw, bh, paint;
+    if (cutMask) {
+      // 자동으로 고른 마스크로 자른다 (가장자리가 부드럽게 남음)
+      var m = cutMask, mc = document.createElement('canvas');
+      mc.width = m.w; mc.height = m.h;
+      var mx = mc.getContext('2d'), id = mx.createImageData(m.w, m.h);
+      for (var i = 0; i < m.alpha.length; i++) id.data[i * 4 + 3] = m.alpha[i];
+      mx.putImageData(id, 0, 0);
+      var bx0 = Math.max(0, m.box.x - 1), by0 = Math.max(0, m.box.y - 1);
+      var bw0 = Math.min(m.w - bx0, m.box.w + 2), bh0 = Math.min(m.h - by0, m.box.h + 2);
+      bx = bx0 * k; by = by0 * k; bw = bw0 * k; bh = bh0 * k;
+      paint = function (x, c) {
+        x.drawImage(b, bx, by, bw, bh, 0, 0, c.width, c.height);
+        x.globalCompositeOperation = 'destination-in';
+        x.drawImage(mc, bx0, by0, bw0, bh0, 0, 0, c.width, c.height);
+      };
+    } else {
+      if (cutMode() === 'tap') { toast(I.t('sticker.tapFirst')); return; }
+      // 다듬기를 끈 경우: 둘러 그린 선 그대로 자른다
+      var xs = lasso.map(function (p) { return p.x; }), ys = lasso.map(function (p) { return p.y; });
+      var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs), minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+      if (lasso.length < 3 || maxX - minX < 8 || maxY - minY < 8) { toast(I.t('sticker.cutEmpty')); return; }
+      bx = minX * k; by = minY * k; bw = (maxX - minX) * k; bh = (maxY - minY) * k;
+      paint = function (x, c) {
+        var s = c.width / bw;
+        x.beginPath();
+        lasso.forEach(function (p, i) {
+          var px = (p.x * k - bx) * s, py = (p.y * k - by) * s;
+          if (i) x.lineTo(px, py); else x.moveTo(px, py);
+        });
+        x.closePath();
+        x.clip();
+        x.drawImage(b, bx, by, bw, bh, 0, 0, c.width, c.height);
+      };
+    }
+    var side = 240, src = null;
     // 서랍 한 칸 크기 제한(약 150KB) 안에 들어갈 때까지 크기를 줄여 본다
     for (var tries = 0; tries < 5 && !src; tries++) {
-      var s = Math.min(1, side / Math.max(bw, bh));
-      var c = document.createElement('canvas');
+      var s = Math.min(1, side / Math.max(bw, bh)), c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(bw * s));
       c.height = Math.max(1, Math.round(bh * s));
-      var x = c.getContext('2d');
-      x.beginPath();
-      lasso.forEach(function (p, i) {
-        var px = (p.x * k - bx) * s, py = (p.y * k - by) * s;
-        if (i) x.lineTo(px, py); else x.moveTo(px, py);
-      });
-      x.closePath();
-      x.clip();
-      x.drawImage(b, bx, by, bw, bh, 0, 0, c.width, c.height);
+      paint(c.getContext('2d'), c);
       src = TP.pngData(c.toDataURL('image/png'));
       side = Math.round(side * 0.75);
     }
     if (!src) { toast(I.t('tpl.storeFail')); return; }
-    if (addToDrawer(src)) { lasso = []; drawCut(); }
+    if (addToDrawer(src)) { clearCut(); drawCut(); }
   });
 
   /* ---------- 사이즈 ---------- */
