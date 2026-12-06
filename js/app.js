@@ -9,7 +9,7 @@
   function clamp(v, a, b) { return Math.min(Math.max(v, a), b); }
 
   var settings = ST.load();
-  var DEFAULT_POS = { top: { x: 0.5, y: 0.08 }, bottom: { x: 0.5, y: 0.92 } };
+  var DEFAULT_POS = { top: { x: 0.5, y: 0.1 }, bottom: { x: 0.5, y: 0.86 } };
   var scene = {
     bitmap: null,
     ratio: settings.ratio,

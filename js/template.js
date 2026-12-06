@@ -62,7 +62,7 @@ SC.template = (function () {
       ratio: oneOf(t.ratio, A.ratio, '1:1'),
       style: {
         font: oneOf(st.font, A.font, 'gothic'), size: Math.round(num(st.size, 4, 18, 10)), color: oneOf(st.color, A.color, '#FFFFFF'),
-        stroke: typeof st.stroke === 'boolean' ? st.stroke : true, fit: typeof st.fit === 'boolean' ? st.fit : true, effect: oneOf(st.effect, A.effect, 'basic')
+        stroke: typeof st.stroke === 'boolean' ? st.stroke : true, fit: typeof st.fit === 'boolean' ? st.fit : true, effect: oneOf(st.effect, A.effect, 'subtitle')
       },
       texts: cleanTexts(t.texts),
       film: SC.storage.cleanFilm(t.film),

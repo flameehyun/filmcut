@@ -7,12 +7,14 @@ SC.canvas = (function () {
   var RATIOS = { '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920], '16:9': [1920, 1080] };
   var FAMILIES = {
     gothic: ['900', '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'],
+    gothicSub: ['700', '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Microsoft YaHei", "Yu Gothic", sans-serif'],
+    serifSub: ['400', 'Batang, AppleMyungjo, "Noto Serif KR", serif'],
     impact: ['400', 'Impact, "Arial Black", "Malgun Gothic", sans-serif'],
     serif: ['700', 'Batang, AppleMyungjo, "Noto Serif KR", serif']
   };
   var EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
   var BUBBLE_FAMILY = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
-  var EFFECTS = ['basic', 'shadow', 'marker', 'tilt', 'gradient'];
+  var EFFECTS = ['subtitle', 'basic', 'shadow', 'marker', 'tilt', 'gradient'];
   var BUBBLES = ['talk', 'think', 'shout'];
   var REDACT = '#111111';
   var EM_SCALE = 1.4;
@@ -102,13 +104,15 @@ SC.canvas = (function () {
     var baseFs = Math.max(8, Math.min(W, H) * st.size / 100), fs = baseFs, L;
     // 긴 문구 자동 맞춤: 어절이 잘리거나 문구가 화면 높이의 1/3을 넘으면 글자를 조금씩 줄인다(최소 45%)
     var fit = st.fit !== false, maxH = H * 0.34;
+    var eff = EFFECTS.indexOf(st.effect) >= 0 ? st.effect : 'basic';
+    // 영화 자막은 한 단계 가는 굵기로 쓴다
+    var fontKey = eff === 'subtitle' && FAMILIES[st.font + 'Sub'] ? st.font + 'Sub' : st.font;
     for (var k = 0; k < 14; k++) {
-      L = layoutText(ctx, str, fs, st.font, W * 0.9);
+      L = layoutText(ctx, str, fs, fontKey, W * 0.9);
       if (!fit || (!L.broke && L.height <= maxH) || fs <= baseFs * 0.45) break;
       fs = Math.max(baseFs * 0.45, fs * 0.92);
     }
     if (!L.lines.length) return null;
-    var eff = EFFECTS.indexOf(st.effect) >= 0 ? st.effect : 'basic';
     var pad = fs * 0.15;
     var cx = clamp(t.x * W, L.width / 2 + pad, W - L.width / 2 - pad);
     var cy = clamp(t.y * H, L.height / 2 + pad, H - L.height / 2 - pad - reserveBottom);
@@ -117,6 +121,7 @@ SC.canvas = (function () {
     var strokeOn = st.stroke, lw = fs * 0.16, grad = null;
     if (eff === 'marker') { fill = st.color === '#111111' ? '#FFFFFF' : '#111111'; strokeOn = false; }
     if (eff === 'shadow') { strokeOn = true; lw = fs * 0.22; }
+    if (eff === 'subtitle') { strokeOn = false; accent = '#FFE08A'; }
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -158,6 +163,21 @@ SC.canvas = (function () {
             ctx.lineWidth = Math.max(2, lw * (s.em ? EM_SCALE : 1));
             ctx.strokeText(s.t, x, baseY);
             ctx.restore();
+          }
+          if (eff === 'subtitle') {
+            // 영화 자막: 굵은 테두리 대신 아주 얇은 반투명 윤곽 + 부드러운 그림자로 어디서나 읽히게
+            ctx.save();
+            ctx.strokeStyle = 'rgba(0,0,0,0.42)';
+            ctx.lineWidth = Math.max(1.5, fs * 0.07);
+            ctx.strokeText(s.t, x, baseY);
+            ctx.shadowColor = 'rgba(0,0,0,0.75)';
+            ctx.shadowBlur = fs * 0.22;
+            ctx.shadowOffsetY = fs * 0.03;
+            ctx.fillStyle = s.em ? accent : fill;
+            ctx.fillText(s.t, x, baseY);
+            ctx.restore();
+            x += sw;
+            return;
           }
           ctx.fillStyle = s.em ? (eff === 'marker' ? '#E0457B' : accent) : (grad || fill);
           ctx.fillText(s.t, x, baseY);
