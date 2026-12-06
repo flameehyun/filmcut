@@ -30,7 +30,7 @@
   var view = 'edit', tool = 'text', sel = { type: null }, drag = null, layout = { boxes: { texts: {}, stickers: {}, bubbles: {} }, img: null };
   var templates = TP.list(), drawer = TP.stickers(), editingTpl = null;
 
-  var pv = $('#preview'), pctx = pv.getContext('2d');
+  var pv = $('#preview'), pctx = pv.getContext('2d', { willReadFrequently: true });
   var fileInput = $('#fileInput');
 
   /* ---------- 공통 ---------- */

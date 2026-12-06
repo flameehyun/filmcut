@@ -538,7 +538,7 @@ SC.canvas = (function () {
     var c = document.createElement('canvas');
     c.width = wh[0];
     c.height = wh[1];
-    render(c.getContext('2d'), wh[0], wh[1], scene, {});
+    render(c.getContext('2d', { willReadFrequently: true }), wh[0], wh[1], scene, {});
     var type = format === 'jpeg' ? 'image/jpeg' : 'image/png';
     return new Promise(function (resolve, reject) {
       c.toBlob(function (b) { if (b) resolve(b); else reject(new Error('toBlob failed')); }, type, quality || 0.92);
