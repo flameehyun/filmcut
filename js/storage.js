@@ -5,14 +5,14 @@ SC.storage = (function () {
   'use strict';
   var NS = window.SC_NS || 'safecaption.'; // ?test 일 때는 'safecaption.test.'
   var KEY = NS + 'settings.v1';
-  var DEFAULTS = { lang: null, theme: null, ratio: '1:1', font: 'gothic', size: 7, color: '#FFFFFF', stroke: true, fit: true, effect: 'subtitle', format: 'png' };
+  var DEFAULTS = { lang: null, theme: null, ratio: '1:1', font: 'gothic', size: 6, color: '#FFFFFF', stroke: true, fit: true, effect: 'subtitle', format: 'png' };
   var ALLOWED = {
     lang: ['ko', 'en', 'zh', 'ja'],
     theme: ['light', 'dark'],
     ratio: ['1:1', '4:5', '9:16', '16:9'],
     font: ['gothic', 'impact', 'serif'],
     color: ['#FFFFFF', '#111111', '#FFD866', '#FF9E80', '#A68CFF'],
-    effect: ['subtitle', 'basic', 'shadow', 'marker', 'tilt', 'gradient'],
+    effect: ['subtitle', 'memo', 'label', 'outline', 'typewriter', 'basic'],
     format: ['png', 'jpeg']
   };
 

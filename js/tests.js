@@ -1,4 +1,4 @@
-// 한컷공방 자동 검사. 과제 통과 기준 번호(T03-Cxx)와 극단 입력 번호(E01~E12)로 묶어 보여 준다.
+// 필름한컷 자동 검사. 과제 통과 기준 번호(T03-Cxx)와 극단 입력 번호(E01~E12)로 묶어 보여 준다.
 // 실제 편집기(index.html?test)를 보이지 않는 틀 안에 띄워, 화면과 같은 함수·같은 이벤트로 검사한다.
 (async function () {
   'use strict';
@@ -370,12 +370,12 @@
   });
   await test('T03-C23', '구문 오류 JSON은 저장 전에 거부되고 기존 템플릿이 유지된다', function () {
     var before = localStorage.getItem(SC.template.KEY), n0 = A.templates().length;
-    var r = A.importTemplateText('{ "format": "hancut-template", "v": 1, "name": "깨진 파일", ');
+    var r = A.importTemplateText('{ "format": "filmcut-template", "v": 1, "name": "깨진 파일", ');
     return { ok: !r.ok && r.code === 'syntax' && localStorage.getItem(SC.template.KEY) === before && A.templates().length === n0 && /문법/.test(msg(w, 'tplMsg')), info: '코드 ' + r.code + ', 개수 ' + n0 + ' → ' + A.templates().length + ', 안내: ' + msg(w, 'tplMsg') };
   });
   await test('T03-C24', '필수 항목이 빠진 JSON은 저장 전에 거부되고 기존 템플릿이 유지된다', function () {
     var before = localStorage.getItem(SC.template.KEY), n0 = A.templates().length;
-    var r = A.importTemplateText(JSON.stringify({ format: 'hancut-template', v: 1, name: '필수 빠짐' }));
+    var r = A.importTemplateText(JSON.stringify({ format: 'filmcut-template', v: 1, name: '필수 빠짐' }));
     return { ok: !r.ok && r.code === 'missing' && r.missing.join(',') === 'ratio,style,texts' && localStorage.getItem(SC.template.KEY) === before && A.templates().length === n0, info: '빠진 항목 ' + (r.missing || []).join(', ') + ', 개수 ' + n0 + ' → ' + A.templates().length + ', 안내: ' + msg(w, 'tplMsg') };
   });
 

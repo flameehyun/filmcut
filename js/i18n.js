@@ -5,7 +5,7 @@ SC.i18n = (function () {
   'use strict';
   var dict = {
     ko: {
-      'app.name': '한컷공방',
+      'app.name': '필름한컷',
       'steps.label': '진행 단계',
       'step.start': '시작', 'step.edit': '편집', 'step.check': '저장',
       'lang.label': '언어',
@@ -38,7 +38,7 @@ SC.i18n = (function () {
       'rights.url': '원본 출처 URL', 'rights.basis': '사용 허가 근거', 'rights.pick': '고르세요',
       'rights.license': '라이선스', 'rights.terms': '이용약관', 'rights.class': '수업 제공',
       'rights.notePh': '라이선스 이름이나 메모 (예: CC BY 4.0)',
-      'rights.sampleNote': '한컷공방 제작자가 직접 찍은 사진',
+      'rights.sampleNote': '필름한컷 제작자가 직접 찍은 사진',
       'rights.okOwn': '본인 제작으로 기록했어요{note}',
       'rights.okOther': '출처 {url} · 근거 {basis}{note}',
       'rights.needUrl': '원본 출처 URL(https://…)을 적어 주세요.',
@@ -74,7 +74,7 @@ SC.i18n = (function () {
       'text.topPh': '예: 그날의 *바다*는 유난히 파랬다 (Enter로 줄바꿈)', 'text.bottomPh': '예: 여름이었다',
       'text.emHint': '*별표*로 감싼 단어는 크고 다른 색으로 강조돼요.',
       'text.effect': '자막 효과',
-      'effect.subtitle': '영화 자막', 'effect.basic': '밈 테두리', 'effect.shadow': '그림자', 'effect.marker': '형광펜', 'effect.tilt': '기울임', 'effect.gradient': '그라데이션',
+      'effect.subtitle': '영화 자막', 'effect.memo': '필름 메모', 'effect.label': '라벨', 'effect.outline': '윤곽선', 'effect.typewriter': '타자기', 'effect.basic': '밈 테두리',
       'text.font': '글꼴', 'font.gothic': '굵은 고딕', 'font.impact': '임팩트', 'font.serif': '명조',
       'text.size': '크기', 'text.color': '글자 색', 'text.stroke': '외곽선',
       'color.white': '흰색', 'color.black': '검정', 'color.yellow': '노랑', 'color.peach': '복숭아', 'color.lav': '라벤더', 'color.sky': '하늘',
@@ -139,7 +139,7 @@ SC.i18n = (function () {
       'tpl.applied': '‘{name}’ 템플릿을 입혔어요',
       'tpl.full': '템플릿은 {max}개까지 저장돼요. 안 쓰는 템플릿을 지워 주세요.',
       'tpl.imported': '‘{name}’ 템플릿을 가져왔어요',
-      'tpl.bad': '템플릿 파일을 읽지 못했어요. 한컷공방에서 내보낸 파일인지 확인해 주세요.',
+      'tpl.bad': '템플릿 파일을 읽지 못했어요. 필름한컷에서 내보낸 파일인지 확인해 주세요.',
       'tpl.storeFail': '저장 공간이 부족해서 저장하지 못했어요.',
 
       'meta.gps': '이 사진엔 촬영 위치가 들어 있어요',
@@ -188,7 +188,7 @@ SC.i18n = (function () {
       'err.save': '저장하지 못했어요. 다시 시도해 주세요.'
     },
     en: {
-      'app.name': 'Hancut Studio',
+      'app.name': 'Filmcut',
       'steps.label': 'Progress',
       'step.start': 'Start', 'step.edit': 'Edit', 'step.check': 'Save',
       'lang.label': 'Language',
@@ -221,7 +221,7 @@ SC.i18n = (function () {
       'rights.url': 'Original source URL', 'rights.basis': 'Permission basis', 'rights.pick': 'Choose',
       'rights.license': 'License', 'rights.terms': 'Terms of use', 'rights.class': 'Provided in class',
       'rights.notePh': 'License name or note (e.g. CC BY 4.0)',
-      'rights.sampleNote': 'Photo taken by the Hancut Studio maker',
+      'rights.sampleNote': 'Photo taken by the Filmcut maker',
       'rights.okOwn': 'Recorded as my own work{note}',
       'rights.okOther': 'Source {url} · basis {basis}{note}',
       'rights.needUrl': 'Enter the original source URL (https://…).',
@@ -257,7 +257,7 @@ SC.i18n = (function () {
       'text.topPh': 'e.g. The *sea* was bluer that day (Enter for a new line)', 'text.bottomPh': 'e.g. It was summer',
       'text.emHint': 'Wrap a word in *stars* to make it bigger and colored.',
       'text.effect': 'Caption style',
-      'effect.subtitle': 'Movie subtitle', 'effect.basic': 'Meme outline', 'effect.shadow': 'Shadow', 'effect.marker': 'Highlighter', 'effect.tilt': 'Tilt', 'effect.gradient': 'Gradient',
+      'effect.subtitle': 'Subtitle', 'effect.memo': 'Film note', 'effect.label': 'Label', 'effect.outline': 'Outline', 'effect.typewriter': 'Typewriter', 'effect.basic': 'Meme',
       'text.font': 'Font', 'font.gothic': 'Bold sans', 'font.impact': 'Impact', 'font.serif': 'Serif',
       'text.size': 'Size', 'text.color': 'Text color', 'text.stroke': 'Outline',
       'color.white': 'White', 'color.black': 'Black', 'color.yellow': 'Yellow', 'color.peach': 'Peach', 'color.lav': 'Lavender', 'color.sky': 'Sky',
@@ -322,7 +322,7 @@ SC.i18n = (function () {
       'tpl.applied': 'Applied template “{name}”',
       'tpl.full': 'You can keep up to {max} templates. Delete one you no longer use.',
       'tpl.imported': 'Imported template “{name}”',
-      'tpl.bad': 'This template file could not be read. Make sure it was exported from Hancut Studio.',
+      'tpl.bad': 'This template file could not be read. Make sure it was exported from Filmcut.',
       'tpl.storeFail': 'Not enough storage space to save.',
 
       'meta.gps': 'This photo contains the place it was taken',

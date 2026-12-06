@@ -3,7 +3,7 @@
   'use strict';
   var d = SC.i18n.dict;
   d.zh = {
-    'app.name': '一格工坊',
+    'app.name': '胶片一格',
     'steps.label': '进度', 'step.edit': '编辑', 'step.check': '保存',
     'lang.label': '语言', 'theme.label': '切换主题', 'theme.toDark': '深色', 'theme.toLight': '浅色',
     'sample.name': '示例照片',
@@ -22,7 +22,7 @@
     'rights.url': '原始出处 URL', 'rights.basis': '使用许可依据', 'rights.pick': '请选择',
     'rights.license': '许可协议', 'rights.terms': '使用条款', 'rights.class': '课程提供',
     'rights.notePh': '许可协议名称或备注（例：CC BY 4.0）',
-    'rights.sampleNote': '一格工坊制作者亲自拍摄的照片',
+    'rights.sampleNote': '胶片一格制作者亲自拍摄的照片',
     'rights.okOwn': '已记录为本人创作{note}',
     'rights.okOther': '出处 {url} · 依据 {basis}{note}',
     'rights.needUrl': '请填写原始出处 URL（https://…）。',
@@ -59,7 +59,7 @@
     'text.topPh': '例：那天的*大海*格外地蓝（按 Enter 换行）', 'text.bottomPh': '例：那是夏天',
     'text.emHint': '用*星号*包住的词会放大并换颜色强调。',
     'text.effect': '字幕效果',
-    'effect.subtitle': '电影字幕', 'effect.basic': '表情包描边', 'effect.shadow': '阴影', 'effect.marker': '荧光笔', 'effect.tilt': '倾斜', 'effect.gradient': '渐变',
+    'effect.subtitle': '电影字幕', 'effect.memo': '胶片便签', 'effect.label': '标签', 'effect.outline': '描边空心', 'effect.typewriter': '打字机', 'effect.basic': '表情包',
     'text.font': '字体', 'font.gothic': '粗黑体', 'font.impact': 'Impact', 'font.serif': '宋体',
     'text.size': '大小', 'text.color': '文字颜色', 'text.stroke': '描边',
     'color.white': '白色', 'color.black': '黑色', 'color.yellow': '黄色', 'color.peach': '桃色', 'color.lav': '薰衣草', 'color.sky': '天蓝',
@@ -114,7 +114,7 @@
     'tpl.saved': '已保存模板“{name}”', 'tpl.applied': '已套用模板“{name}”',
     'tpl.full': '模板最多保存 {max} 个，请删除不用的模板。',
     'tpl.imported': '已导入模板“{name}”',
-    'tpl.bad': '无法读取模板文件。请确认是从一格工坊导出的文件。',
+    'tpl.bad': '无法读取模板文件。请确认是从胶片一格导出的文件。',
     'tpl.storeFail': '存储空间不足，保存失败。',
     'meta.gps': '这张照片里含有拍摄地点', 'meta.gpsSub': '保存时会自动去除',
     'caption': '{name} · {ratio}',
@@ -145,7 +145,7 @@
     'drop.overlay': '松开即可放入', 'toast.loaded': '已放入照片'
   };
   d.ja = {
-    'app.name': 'ひとコマ工房',
+    'app.name': 'フィルムひとコマ',
     'steps.label': '進行状況', 'step.edit': '編集', 'step.check': '保存',
     'lang.label': '言語', 'theme.label': 'テーマを切り替える', 'theme.toDark': 'ダーク', 'theme.toLight': 'ライト',
     'sample.name': 'サンプル写真',
@@ -164,7 +164,7 @@
     'rights.url': '元の出典 URL', 'rights.basis': '使用許可の根拠', 'rights.pick': '選んでください',
     'rights.license': 'ライセンス', 'rights.terms': '利用規約', 'rights.class': '授業で提供',
     'rights.notePh': 'ライセンス名やメモ（例：CC BY 4.0）',
-    'rights.sampleNote': 'ひとコマ工房の制作者が撮った写真',
+    'rights.sampleNote': 'フィルムひとコマの制作者が撮った写真',
     'rights.okOwn': '自作として記録しました{note}',
     'rights.okOther': '出典 {url} · 根拠 {basis}{note}',
     'rights.needUrl': '元の出典 URL（https://…）を入力してください。',
@@ -201,7 +201,7 @@
     'text.topPh': '例：あの日の*海*はやけに青かった（Enter で改行）', 'text.bottomPh': '例：夏だった',
     'text.emHint': '*アスタリスク*で囲んだ言葉は大きく色を変えて強調されます。',
     'text.effect': 'テロップ効果',
-    'effect.subtitle': '映画字幕', 'effect.basic': 'ミーム縁取り', 'effect.shadow': '影', 'effect.marker': '蛍光ペン', 'effect.tilt': '傾き', 'effect.gradient': 'グラデーション',
+    'effect.subtitle': '映画字幕', 'effect.memo': 'フィルムメモ', 'effect.label': 'ラベル', 'effect.outline': '縁取り文字', 'effect.typewriter': 'タイプライター', 'effect.basic': 'ミーム',
     'text.font': 'フォント', 'font.gothic': '太ゴシック', 'font.impact': 'Impact', 'font.serif': '明朝',
     'text.size': 'サイズ', 'text.color': '文字の色', 'text.stroke': '縁取り',
     'color.white': '白', 'color.black': '黒', 'color.yellow': '黄色', 'color.peach': 'ピーチ', 'color.lav': 'ラベンダー', 'color.sky': '空色',
@@ -256,7 +256,7 @@
     'tpl.saved': 'テンプレート「{name}」を保存しました', 'tpl.applied': 'テンプレート「{name}」を適用しました',
     'tpl.full': 'テンプレートは {max} 個まで保存できます。使わないものを削除してください。',
     'tpl.imported': 'テンプレート「{name}」を読み込みました',
-    'tpl.bad': 'テンプレートファイルを読めませんでした。ひとコマ工房から書き出したファイルか確認してください。',
+    'tpl.bad': 'テンプレートファイルを読めませんでした。フィルムひとコマから書き出したファイルか確認してください。',
     'tpl.storeFail': '保存容量が足りず保存できませんでした。',
     'meta.gps': 'この写真には撮影場所が含まれています', 'meta.gpsSub': '保存するときに自動で取り除きます',
     'caption': '{name} · {ratio}',

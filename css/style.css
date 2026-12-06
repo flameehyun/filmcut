@@ -132,13 +132,6 @@ output { font: 700 11.5px var(--f-mono); color: var(--ink); }
 .effects { display: flex; flex-wrap: wrap; gap: 6px; }
 .effects label { position: relative; cursor: pointer; }
 .effects input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.ef { display: block; padding: 7px 11px; border-radius: 9px; border: 1px solid var(--line); background: #5E6B7A; color: #FFFFFF; font-weight: 900; font-size: 13px; }
-.ef-basic { -webkit-text-stroke: 3px #111; paint-order: stroke fill; }
-.ef-shadow { -webkit-text-stroke: 4px #111; paint-order: stroke fill; text-shadow: 2px 3px 0 rgba(0, 0, 0, .55); }
-.ef-marker { color: #111; background: linear-gradient(transparent 30%, #FFD866 30%, #FFD866 88%, transparent 88%) #5E6B7A; }
-.ef-tilt { -webkit-text-stroke: 3px #111; paint-order: stroke fill; transform: rotate(-5deg); }
-.ef-gradient { background: #5E6B7A; color: #FFC3A8; }
-.effects input:checked + .ef { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
 
 .presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .presets label { position: relative; cursor: pointer; }
@@ -351,4 +344,19 @@ output { font: 700 11.5px var(--f-mono); color: var(--ink); }
   .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
-.ef-subtitle { background: #5E6B7A; color: #FFFFFF; font-weight: 700; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+
+/* ---------- 자막 효과 고르기: 사진 위에 실제로 얹힌 모습을 작게 보여 준다 ---------- */
+.effects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ef { display: grid; gap: 4px; justify-items: center; padding: 4px 4px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); }
+.ef small { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.ef-pic { display: grid; place-items: center; width: 100%; height: 40px; border-radius: 8px; font-style: normal; font-size: 15px; color: #FFFFFF;
+  background: linear-gradient(160deg, #6F93B8 0%, #A7B9C9 45%, #C9A27A 100%); overflow: hidden; }
+.ef-subtitle { font-weight: 700; text-shadow: 0 1px 6px rgba(0,0,0,.85); }
+.ef-memo { font-family: Batang, "AppleMyungjo", "Noto Serif KR", serif; font-size: 13px; color: #FBF6EC; text-shadow: 0 1px 6px rgba(0,0,0,.7); justify-items: start; padding-left: 10px; place-items: center start; }
+.ef-label { font-weight: 700; font-size: 13px; background: rgba(17,17,17,.62); padding: 2px 9px; border-radius: 7px; }
+.ef-outline { font-weight: 900; color: transparent; -webkit-text-stroke: 1px #FFFFFF; font-size: 17px; }
+.ef-typewriter { font-family: "Courier New", Consolas, monospace; font-weight: 700; font-size: 13px; color: #FFF1D6; text-shadow: 0 0 6px rgba(255,160,80,.9); place-items: center start; padding-left: 10px; }
+.ef-basic { font-weight: 900; -webkit-text-stroke: 3px #111; paint-order: stroke fill; font-size: 16px; }
+.effects input:checked + .ef { border-color: var(--accent); background: var(--accent-soft); }
+.effects input:checked + .ef small { color: var(--accent); }
+.effects input:focus-visible + .ef { outline: 2px solid var(--accent); outline-offset: 2px; }

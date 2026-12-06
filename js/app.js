@@ -993,7 +993,7 @@
         button('btn sm', I.t('tpl.edit'), function () { editingTpl = t.id; renderTemplateList(); }),
         button('btn sm', I.t('tpl.export'), function () {
           var blob = new Blob([TP.toExport(t)], { type: 'application/json' });
-          download(blob, (t.name.replace(/[^\w가-힣-]+/g, '_') || 'template') + '.hancut.json');
+          download(blob, (t.name.replace(/[^\w가-힣-]+/g, '_') || 'template') + '.filmcut.json');
         }),
         button('btn sm', I.t('tpl.delete'), function () { deleteTemplate(t.id); })
       ]);
@@ -1125,7 +1125,7 @@
   });
   function downloadName(fmt, ratio, many) {
     var base = photo.name.replace(/\.[^.]+$/, '').replace(/[^\w가-힣.-]+/g, '_').slice(0, 40) || 'image';
-    return 'hancut_' + base + (many ? '_' + ratio.replace(':', 'x') : '') + (fmt === 'jpeg' ? '.jpg' : '.png');
+    return 'filmcut_' + base + (many ? '_' + ratio.replace(':', 'x') : '') + (fmt === 'jpeg' ? '.jpg' : '.png');
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var lastReports = [];
@@ -1216,7 +1216,7 @@
     document.addEventListener('securitypolicyviolation', onViolation);
     try {
       // 사진도 개인 정보도 담지 않은 빈 요청. 보안 정책이 정상이면 브라우저가 보내기 전에 막는다.
-      await fetch('https://example.com/hancut-csp-test', { mode: 'no-cors', cache: 'no-store', credentials: 'omit' });
+      await fetch('https://example.com/filmcut-csp-test', { mode: 'no-cors', cache: 'no-store', credentials: 'omit' });
       sent = true;
     } catch (e) { /* 막히면 여기로 온다 */ }
     setTimeout(function () {

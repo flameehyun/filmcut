@@ -6,7 +6,7 @@
 <!-- 모든 파일은 같은 출처에서만. 바깥 주소로 가는 요청은 브라우저가 막는다 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>한컷공방</title>
+<title>필름한컷</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme-init.js"></script>
@@ -25,7 +25,7 @@
         <circle cx="15" cy="15" r="2.8" fill="#6E7FD0"/>
         <circle cx="13.9" cy="13.9" r="0.9" fill="#FFFFFF"/>
       </svg>
-      <span data-i18n="app.name">한컷공방</span>
+      <span data-i18n="app.name">필름한컷</span>
     </a>
     <ol class="steps" data-i18n-attr="aria-label:steps.label">
       <li data-step="edit"><span data-i18n="step.edit">편집</span></li>
@@ -123,12 +123,12 @@
             <fieldset class="field">
               <legend data-i18n="text.effect">자막 효과</legend>
               <div class="effects">
-                <label><input type="radio" name="effect" value="subtitle"><span class="ef ef-subtitle" data-i18n="effect.subtitle">영화 자막</span></label>
-                <label><input type="radio" name="effect" value="basic"><span class="ef ef-basic" data-i18n="effect.basic">밈 테두리</span></label>
-                <label><input type="radio" name="effect" value="shadow"><span class="ef ef-shadow" data-i18n="effect.shadow">그림자</span></label>
-                <label><input type="radio" name="effect" value="marker"><span class="ef ef-marker" data-i18n="effect.marker">형광펜</span></label>
-                <label><input type="radio" name="effect" value="tilt"><span class="ef ef-tilt" data-i18n="effect.tilt">기울임</span></label>
-                <label><input type="radio" name="effect" value="gradient"><span class="ef ef-gradient" data-i18n="effect.gradient">그라데이션</span></label>
+                <label><input type="radio" name="effect" value="subtitle"><span class="ef"><i class="ef-pic ef-subtitle">Aa 가</i><small data-i18n="effect.subtitle">영화 자막</small></span></label>
+                <label><input type="radio" name="effect" value="memo"><span class="ef"><i class="ef-pic ef-memo">Aa 가</i><small data-i18n="effect.memo">필름 메모</small></span></label>
+                <label><input type="radio" name="effect" value="label"><span class="ef"><i class="ef-pic"><b class="ef-label">Aa 가</b></i><small data-i18n="effect.label">라벨</small></span></label>
+                <label><input type="radio" name="effect" value="outline"><span class="ef"><i class="ef-pic ef-outline">Aa 가</i><small data-i18n="effect.outline">윤곽선</small></span></label>
+                <label><input type="radio" name="effect" value="typewriter"><span class="ef"><i class="ef-pic ef-typewriter">Aa 가</i><small data-i18n="effect.typewriter">타자기</small></span></label>
+                <label><input type="radio" name="effect" value="basic"><span class="ef"><i class="ef-pic ef-basic">Aa 가</i><small data-i18n="effect.basic">밈 테두리</small></span></label>
               </div>
             </fieldset>
             <div class="field two">

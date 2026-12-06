@@ -9,7 +9,7 @@ SC.template = (function () {
   var NS = window.SC_NS || 'safecaption.';
   var KEY = NS + 'templates.v1', MAX = 20;
   var STK_KEY = NS + 'stickers.v1', STK_MAX = 30;
-  var FORMAT = 'hancut-template';
+  var FORMAT = 'filmcut-template', OLD_FORMATS = ['hancut-template'];
   var REQUIRED = ['format', 'v', 'name', 'ratio', 'style', 'texts'];
   var seq = 0;
   function uid(p) { return p + Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -74,7 +74,7 @@ SC.template = (function () {
   /* ---------- 가져오기 검사 ---------- */
   function missingFields(o) {
     var A = SC.storage.ALLOWED, miss = [];
-    if (o.format !== FORMAT) miss.push('format');
+    if (o.format !== FORMAT && OLD_FORMATS.indexOf(o.format) < 0) miss.push('format');
     if (o.v !== 1) miss.push('v');
     if (typeof o.name !== 'string' || !o.name.trim()) miss.push('name');
     if (A.ratio.indexOf(o.ratio) < 0) miss.push('ratio');

@@ -10,11 +10,12 @@ SC.canvas = (function () {
     gothicSub: ['700', '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Microsoft YaHei", "Yu Gothic", sans-serif'],
     serifSub: ['400', 'Batang, AppleMyungjo, "Noto Serif KR", serif'],
     impact: ['400', 'Impact, "Arial Black", "Malgun Gothic", sans-serif'],
-    serif: ['700', 'Batang, AppleMyungjo, "Noto Serif KR", serif']
+    serif: ['700', 'Batang, AppleMyungjo, "Noto Serif KR", serif'],
+    mono: ['700', '"Courier New", Consolas, "D2Coding", "Malgun Gothic", monospace']
   };
   var EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
   var BUBBLE_FAMILY = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
-  var EFFECTS = ['subtitle', 'basic', 'shadow', 'marker', 'tilt', 'gradient'];
+  var EFFECTS = ['subtitle', 'memo', 'label', 'outline', 'typewriter', 'basic'];
   var BUBBLES = ['talk', 'think', 'shout'];
   var REDACT = '#111111';
   var EM_SCALE = 1.4;
@@ -44,8 +45,9 @@ SC.canvas = (function () {
     if (cur.length) words.push({ segs: cur, glue: false });
     return words;
   }
-  function layoutText(ctx, str, fs, fontKey, maxW) {
-    var base = font(fontKey, fs), em = font(fontKey, fs * EM_SCALE);
+  function layoutText(ctx, str, fs, fontKey, maxW, emScale) {
+    var es = emScale || EM_SCALE;
+    var base = font(fontKey, fs), em = font(fontKey, fs * es);
     function m(t, isEm) { ctx.font = isEm ? em : base; return ctx.measureText(t).width; }
     function wordW(w) { return w.segs.reduce(function (a, s) { return a + m(s.t, s.em); }, 0); }
     var space = m(' ', false), lines = [], broke = false;
@@ -57,7 +59,7 @@ SC.canvas = (function () {
     });
     lines.forEach(function (l) {
       var big = l.words.some(function (w) { return w.segs.some(function (s) { return s.em; }); });
-      l.size = big ? fs * EM_SCALE : fs;
+      l.size = big ? fs * es : fs;
       l.h = l.size * 1.18;
     });
     return {
@@ -96,42 +98,43 @@ SC.canvas = (function () {
     }
   }
 
+  // 자막 효과마다: 글꼴, 크기 비율, 강조 배율, 정렬
+  var EFFECT_LOOK = {
+    subtitle:   { font: 'sub', size: 1, em: 1.15, align: 'center' },  // 영화 자막
+    memo:       { font: 'serif', size: 0.92, em: 1.12, align: 'left' }, // 필름 메모
+    label:      { font: 'sub', size: 0.86, em: 1.1, align: 'center' },  // 라벨(둥근 띠)
+    outline:    { font: 'own', size: 1.05, em: 1.15, align: 'center' }, // 속이 빈 윤곽선
+    typewriter: { font: 'mono', size: 0.84, em: 1.1, align: 'left' },  // 타자기
+    basic:      { font: 'own', size: 1, em: EM_SCALE, align: 'center' } // 밈 테두리
+  };
+
   function drawTextBlock(ctx, W, H, t, st, reserveBottom) {
     reserveBottom = reserveBottom || 0;
     var str = (t.text || '').trim();
     if (!str) return null;
+    var eff = EFFECTS.indexOf(st.effect) >= 0 ? st.effect : 'subtitle';
+    var look = EFFECT_LOOK[eff];
+    var fontKey = look.font === 'own' ? st.font : look.font === 'sub' ? (FAMILIES[st.font + 'Sub'] ? st.font + 'Sub' : st.font) : look.font;
     // 크기는 짧은 변 기준: 피드·스토리·썸네일 어디서나 같은 비중으로 보인다
-    var baseFs = Math.max(8, Math.min(W, H) * st.size / 100), fs = baseFs, L;
+    var baseFs = Math.max(8, Math.min(W, H) * st.size / 100 * look.size), fs = baseFs, L;
     // 긴 문구 자동 맞춤: 어절이 잘리거나 문구가 화면 높이의 1/3을 넘으면 글자를 조금씩 줄인다(최소 45%)
-    var fit = st.fit !== false, maxH = H * 0.34;
-    var eff = EFFECTS.indexOf(st.effect) >= 0 ? st.effect : 'basic';
-    // 영화 자막은 한 단계 가는 굵기로 쓴다
-    var fontKey = eff === 'subtitle' && FAMILIES[st.font + 'Sub'] ? st.font + 'Sub' : st.font;
+    var fit = st.fit !== false, maxH = H * 0.34, maxW = W * (eff === 'label' ? 0.82 : 0.9);
     for (var k = 0; k < 14; k++) {
-      L = layoutText(ctx, str, fs, fontKey, W * 0.9);
+      L = layoutText(ctx, str, fs, fontKey, maxW, look.em);
       if (!fit || (!L.broke && L.height <= maxH) || fs <= baseFs * 0.45) break;
       fs = Math.max(baseFs * 0.45, fs * 0.92);
     }
     if (!L.lines.length) return null;
-    var pad = fs * 0.15;
-    var cx = clamp(t.x * W, L.width / 2 + pad, W - L.width / 2 - pad);
-    var cy = clamp(t.y * H, L.height / 2 + pad, H - L.height / 2 - pad - reserveBottom);
-    var accent = accentFor(st.color);
-    var fill = st.color, strokeColor = st.color === '#111111' ? '#FFFFFF' : '#111111';
-    var strokeOn = st.stroke, lw = fs * 0.16, grad = null;
-    if (eff === 'marker') { fill = st.color === '#111111' ? '#FFFFFF' : '#111111'; strokeOn = false; }
-    if (eff === 'shadow') { strokeOn = true; lw = fs * 0.22; }
-    if (eff === 'subtitle') { strokeOn = false; accent = '#FFE08A'; }
+    var padX = eff === 'label' ? fs * 0.45 : fs * 0.15, padY = eff === 'label' ? fs * 0.12 : fs * 0.15;
+    var halfW = L.width / 2 + padX, halfH = L.height / 2 + padY;
+    var edge = W * 0.035; // 사진 가장자리에 붙지 않게 여백
+    var cx = clamp(t.x * W, halfW + edge, W - halfW - edge);
+    var cy = clamp(t.y * H, halfH, H - halfH - reserveBottom);
+    var dark = st.color === '#111111';
+    var fill = st.color, accent = accentFor(st.color);
 
     ctx.save();
     ctx.translate(cx, cy);
-    if (eff === 'tilt') ctx.rotate(-5 * Math.PI / 180);
-    if (eff === 'gradient') {
-      grad = ctx.createLinearGradient(0, -L.height / 2, 0, L.height / 2);
-      grad.addColorStop(0, st.color);
-      grad.addColorStop(1, secondFor(st.color));
-      strokeOn = true;
-    }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.lineJoin = 'round';
@@ -139,56 +142,64 @@ SC.canvas = (function () {
     var top = -L.height / 2;
     L.lines.forEach(function (line) {
       var baseY = top + line.h / 2 + line.size * 0.36;
-      var x = -line.w / 2;
-      if (eff === 'marker' && line.w > 0) {
-        ctx.fillStyle = st.color === '#111111' ? '#FFD866' : st.color;
-        ctx.globalAlpha = 0.92;
-        ctx.fillRect(x - pad * 1.5, top + line.h * 0.16, line.w + pad * 3, line.h * 0.74);
-        ctx.globalAlpha = 1;
+      var x = look.align === 'left' ? -L.width / 2 : -line.w / 2;
+      if (eff === 'label' && line.w > 0) {
+        // 줄마다 둥근 반투명 띠 (스토리 텍스트처럼)
+        var bar = new Path2D();
+        roundRectPath(bar, x - padX, top + line.h * 0.04, line.w + padX * 2, line.h * 0.96, line.h * 0.28);
+        ctx.fillStyle = dark ? 'rgba(255,255,255,0.88)' : 'rgba(17,17,17,0.62)';
+        ctx.fill(bar);
       }
       line.words.forEach(function (w, wi) {
         if (wi > 0 && !w.glue) x += L.space;
         w.segs.forEach(function (s) {
           ctx.font = s.em ? L.em : L.base;
           var sw = ctx.measureText(s.t).width;
-          if (strokeOn) {
-            ctx.save();
-            if (eff === 'shadow') {
-              ctx.shadowColor = 'rgba(0,0,0,0.55)';
-              ctx.shadowOffsetX = fs * 0.07;
-              ctx.shadowOffsetY = fs * 0.09;
-              ctx.shadowBlur = fs * 0.05;
-            }
-            ctx.strokeStyle = strokeColor;
-            ctx.lineWidth = Math.max(2, lw * (s.em ? EM_SCALE : 1));
-            ctx.strokeText(s.t, x, baseY);
-            ctx.restore();
-          }
+          ctx.save();
           if (eff === 'subtitle') {
-            // 영화 자막: 굵은 테두리 대신 아주 얇은 반투명 윤곽 + 부드러운 그림자로 어디서나 읽히게
-            ctx.save();
-            ctx.strokeStyle = 'rgba(0,0,0,0.42)';
-            ctx.lineWidth = Math.max(1.5, fs * 0.07);
+            // 굵은 테두리 대신 아주 얇은 반투명 윤곽 + 부드러운 그림자
+            ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+            ctx.lineWidth = Math.max(1.5, fs * 0.06);
             ctx.strokeText(s.t, x, baseY);
-            ctx.shadowColor = 'rgba(0,0,0,0.75)';
-            ctx.shadowBlur = fs * 0.22;
-            ctx.shadowOffsetY = fs * 0.03;
+            ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = fs * 0.24; ctx.shadowOffsetY = fs * 0.03;
+            ctx.fillStyle = s.em ? '#FFE08A' : fill;
+            ctx.fillText(s.t, x, baseY);
+          } else if (eff === 'memo') {
+            ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.lineWidth = Math.max(1.5, fs * 0.07); ctx.strokeText(s.t, x, baseY);
+            ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = fs * 0.4; ctx.shadowOffsetY = fs * 0.04;
+            ctx.fillStyle = s.em ? '#FFE08A' : (st.color === '#FFFFFF' ? '#FBF6EC' : fill);
+            ctx.fillText(s.t, x, baseY);
+          } else if (eff === 'label') {
+            ctx.fillStyle = s.em ? (dark ? '#6C4CE0' : '#FFE08A') : fill;
+            ctx.fillText(s.t, x, baseY);
+          } else if (eff === 'outline') {
+            ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = fs * 0.18;
+            ctx.strokeStyle = s.em ? '#FFE08A' : fill;
+            ctx.lineWidth = Math.max(1.5, fs * 0.045);
+            ctx.strokeText(s.t, x, baseY);
+          } else if (eff === 'typewriter') {
+            ctx.strokeStyle = 'rgba(30,15,0,0.5)'; ctx.lineWidth = Math.max(1.5, fs * 0.08); ctx.strokeText(s.t, x, baseY);
+            ctx.shadowColor = 'rgba(255,150,60,0.8)'; ctx.shadowBlur = fs * 0.3;
+            ctx.fillStyle = s.em ? '#FF9E5E' : (st.color === '#FFFFFF' ? '#FFF1D6' : fill);
+            ctx.fillText(s.t, x, baseY);
+          } else {
+            // 밈 테두리: 굵은 외곽선 (외곽선 스위치로 끌 수 있음)
+            if (st.stroke) {
+              ctx.strokeStyle = dark ? '#FFFFFF' : '#111111';
+              ctx.lineWidth = Math.max(2, fs * 0.16 * (s.em ? look.em : 1));
+              ctx.strokeText(s.t, x, baseY);
+            }
             ctx.fillStyle = s.em ? accent : fill;
             ctx.fillText(s.t, x, baseY);
-            ctx.restore();
-            x += sw;
-            return;
           }
-          ctx.fillStyle = s.em ? (eff === 'marker' ? '#E0457B' : accent) : (grad || fill);
-          ctx.fillText(s.t, x, baseY);
+          ctx.restore();
           x += sw;
         });
       });
       top += line.h;
     });
     ctx.restore();
-    var extra = eff === 'tilt' ? L.width * 0.05 : 0;
-    return { x: cx - L.width / 2 - pad, y: cy - L.height / 2 - pad - extra, w: L.width + pad * 2, h: L.height + pad * 2 + extra * 2, scale: fs / baseFs, lines: L.lines.length };
+    return { x: cx - halfW, y: cy - halfH, w: halfW * 2, h: halfH * 2, scale: fs / baseFs, lines: L.lines.length };
   }
 
   /* ---------- 말풍선 ---------- */
