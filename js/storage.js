@@ -3,10 +3,11 @@
 window.SC = window.SC || {};
 SC.storage = (function () {
   'use strict';
-  var KEY = 'safecaption.settings.v1';
-  var DEFAULTS = { lang: null, theme: null, ratio: '1:1', font: 'gothic', size: 10, color: '#FFFFFF', stroke: true, effect: 'basic', format: 'png' };
+  var NS = window.SC_NS || 'safecaption.'; // ?test 일 때는 'safecaption.test.'
+  var KEY = NS + 'settings.v1';
+  var DEFAULTS = { lang: null, theme: null, ratio: '1:1', font: 'gothic', size: 10, color: '#FFFFFF', stroke: true, fit: true, effect: 'basic', format: 'png' };
   var ALLOWED = {
-    lang: ['ko', 'en'],
+    lang: ['ko', 'en', 'zh', 'ja'],
     theme: ['light', 'dark'],
     ratio: ['1:1', '4:5', '9:16', '16:9'],
     font: ['gothic', 'impact', 'serif'],
@@ -15,6 +16,26 @@ SC.storage = (function () {
     format: ['png', 'jpeg']
   };
 
+  // 필름 모드 설정: 허용된 값만 받아들인다 (날짜 도장 글자는 숫자·공백·몇몇 기호만)
+  function cleanFilm(f) {
+    var d = { on: false, preset: 'golden', tone: 'warm', quality: 'normal', flash: false, leak: true, grain: 35, vignette: true, stamp: true, date: '', stampPos: 'right' };
+    if (!f || typeof f !== 'object') return d;
+    return {
+      on: f.on === true,
+      preset: ['golden', 'green', 'mono', 'disposable', 'cinema', 'vintage', 'custom'].indexOf(f.preset) >= 0 ? f.preset : 'golden',
+      tone: ['warm', 'cool', 'mono', 'tungsten', 'faded', 'none'].indexOf(f.tone) >= 0 ? f.tone : 'warm',
+      quality: ['sharp', 'normal', 'soft'].indexOf(f.quality) >= 0 ? f.quality : 'normal',
+      flash: f.flash === true,
+      leak: f.leak !== false,
+      grain: (typeof f.grain === 'number' && isFinite(f.grain)) ? Math.min(100, Math.max(0, Math.round(f.grain))) : 40,
+      vignette: f.vignette !== false,
+      stamp: f.stamp !== false,
+      date: typeof f.date === 'string' ? f.date.replace(/[^\d' .\-/:]/g, '').slice(0, 14) : '',
+      stampPos: f.stampPos === 'left' ? 'left' : 'right'
+    };
+  }
+  DEFAULTS.film = cleanFilm(null);
+
   function clean(raw) {
     var s = {};
     Object.keys(DEFAULTS).forEach(function (k) { s[k] = DEFAULTS[k]; });
@@ -22,6 +43,8 @@ SC.storage = (function () {
     Object.keys(ALLOWED).forEach(function (k) { if (ALLOWED[k].indexOf(raw[k]) >= 0) s[k] = raw[k]; });
     if (typeof raw.size === 'number' && isFinite(raw.size) && raw.size >= 4 && raw.size <= 18) s.size = Math.round(raw.size);
     if (typeof raw.stroke === 'boolean') s.stroke = raw.stroke;
+    if (typeof raw.fit === 'boolean') s.fit = raw.fit;
+    s.film = cleanFilm(raw.film);
     return s;
   }
   function load() {
@@ -41,5 +64,5 @@ SC.storage = (function () {
   function saveList(key, list) {
     try { localStorage.setItem(key, JSON.stringify(list)); return true; } catch (e) { return false; }
   }
-  return { KEY: KEY, DEFAULTS: DEFAULTS, ALLOWED: ALLOWED, clean: clean, load: load, save: save, loadList: loadList, saveList: saveList };
+  return { NS: NS, KEY: KEY, DEFAULTS: DEFAULTS, ALLOWED: ALLOWED, clean: clean, cleanFilm: cleanFilm, load: load, save: save, loadList: loadList, saveList: saveList };
 })();

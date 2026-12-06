@@ -1,9 +1,8 @@
-// 화면 연결: 시작 → 편집 → 저장. 사진은 메모리에만 두고, 어디에도 저장하거나 보내지 않는다.
+// 화면 연결: 편집(첫 화면) → 저장. 사진은 메모리에만 두고, 어디에도 저장하거나 보내지 않는다.
 // 사용자 입력(파일 이름, 문구, 템플릿 이름)은 항상 textContent로만 화면에 넣는다.
 (function () {
   'use strict';
-  var I = SC.i18n, ST = SC.storage, CV = SC.canvas, EX = SC.exif, TP = SC.template;
-  var MAX_BYTES = 40 * 1024 * 1024;
+  var I = SC.i18n, ST = SC.storage, CV = SC.canvas, EX = SC.exif, TP = SC.template, FL = SC.files;
   var EMOJIS = ['😂', '🥹', '😴', '🤯', '😎', '🥲', '😡', '🙄', '👍', '🔥', '💯', '✨', '💦', '☕', '🎉', '❤️'];
   function $(s) { return document.querySelector(s); }
   function $$(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
@@ -15,19 +14,21 @@
     bitmap: null,
     ratio: settings.ratio,
     pan: { x: 0.5, y: 0.5 },
-    style: { font: settings.font, size: settings.size, color: settings.color, stroke: settings.stroke, effect: settings.effect },
+    style: { font: settings.font, size: settings.size, color: settings.color, stroke: settings.stroke, fit: settings.fit, effect: settings.effect },
     texts: [
       { id: 'top', text: '', x: DEFAULT_POS.top.x, y: DEFAULT_POS.top.y },
       { id: 'bottom', text: '', x: DEFAULT_POS.bottom.x, y: DEFAULT_POS.bottom.y }
     ],
     stickers: [],
     bubbles: [],
-    redactions: []
+    redactions: [],
+    film: Object.assign({}, settings.film)
   };
   var photo = { name: '', meta: null, thumbUrl: null };
-  var view = 'start', tool = 'text', sel = { type: null }, drag = null, layout = { boxes: { texts: {}, stickers: {}, bubbles: {} }, img: null };
-  var pendingTemplate = null;
-  var templates = TP.list(), drawer = TP.stickers();
+  // 사진마다 사용 권한 기록 (사진을 바꾸면 새로 기록). 사진과 마찬가지로 어디에도 보내지 않는다.
+  var rights = { kind: '', url: '', basis: '', note: '' };
+  var view = 'edit', tool = 'text', sel = { type: null }, drag = null, layout = { boxes: { texts: {}, stickers: {}, bubbles: {} }, img: null };
+  var templates = TP.list(), drawer = TP.stickers(), editingTpl = null;
 
   var pv = $('#preview'), pctx = pv.getContext('2d');
   var fileInput = $('#fileInput');
@@ -101,10 +102,9 @@
   if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateThemeBtn);
 
   /* ---------- 화면 전환 ---------- */
-  var ORDER = ['start', 'edit', 'check'];
+  var ORDER = ['edit', 'check'];
   function show(v) {
     view = v;
-    $('#viewStart').hidden = v !== 'start';
     $('#viewEdit').hidden = v !== 'edit';
     $('#viewCheck').hidden = v !== 'check';
     var cur = ORDER.indexOf(v);
@@ -115,7 +115,24 @@
     });
     window.scrollTo(0, 0);
     if (v === 'edit') draw();
-    if (v === 'start') renderStartTemplates();
+  }
+
+  // 화면에 계속 남는 안내(거부 이유 등). 토스트와 달리 사라지지 않아 놓치지 않는다.
+  // 거부 이유 같은 경고는 다음 동작까지 남기고, 성공 안내는 잠깐 보여 준 뒤 접어 미리보기 자리를 넓힌다
+  var msgTimers = {};
+  function showMsg(id, text, ok) {
+    var m = $(id);
+    m.textContent = text || '';
+    m.hidden = !text;
+    m.className = 'loadmsg' + (ok ? ' ok' : '');
+    clearTimeout(msgTimers[id]);
+    if (ok && text) msgTimers[id] = setTimeout(function () { if (m.textContent === text) m.hidden = true; }, 6000);
+  }
+  var REJECT = { empty: 'err.empty', big: 'err.big', notImage: 'err.notImage', unsupported: 'err.unsupported', pixels: 'err.pixels', broken: 'err.decode', decode: 'err.decode' };
+  function rejectReason(r) {
+    var key = REJECT[r.code] || 'err.decode';
+    var vars = { kind: (r.kind || '').toUpperCase(), w: r.size ? r.size.w : 0, h: r.size ? r.size.h : 0, max: Math.round(FL.MAX_BYTES / 1048576) };
+    return I.t(key, vars) + ' ' + I.t('err.kept');
   }
 
   /* ---------- 사진 불러오기 ---------- */
@@ -127,54 +144,54 @@
     scene.pan = { x: 0.5, y: 0.5 };
     scene.redactions = [];
     sel = { type: null };
-    if (pendingTemplate) {
-      TP.applyTo(scene, pendingTemplate);
-      toast(I.t('tpl.applied', { name: pendingTemplate.name }));
-      pendingTemplate = null;
-      syncControls();
-    } else {
-      toast(I.t('toast.loaded'));
-    }
+    rights = info.rights || { kind: '', url: '', basis: '', note: '' };
+    syncRights();
     $('#doneCard').hidden = true;
     lasso = [];
-    renderPending();
     show('edit');
     refresh();
     drawCut();
   }
+  // 파일 검사를 모두 통과한 뒤에만 사진을 바꾼다. 실패하면 지금 작업(사진·문구·스티커)은 그대로 두고 이유를 보여 준다.
   async function loadFile(f) {
-    if (!f) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { toast(I.t('err.type')); return; }
-    if (f.size > MAX_BYTES) { toast(I.t('err.big')); return; }
-    var buf, bitmap;
+    if (!f) return { ok: false, code: 'none' };
+    var r = await FL.inspect(f);
+    if (!r.ok) { showMsg('#loadMsg', rejectReason(r)); return r; }
+    var buf, dec;
     try {
       buf = await f.arrayBuffer();
-      try { bitmap = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
-      catch (e) { bitmap = await createImageBitmap(f); }
-    } catch (e) { toast(I.t('err.decode')); return; }
+      dec = await FL.decode(f);
+    } catch (e) {
+      r = { ok: false, code: 'decode', kind: r.kind };
+      showMsg('#loadMsg', rejectReason(r));
+      return r;
+    }
     var meta = EX.parse(buf);
     var tb = EX.thumbBlob(buf, meta);
-    setPhoto(bitmap, { name: f.name || 'image', meta: meta, thumbUrl: tb ? URL.createObjectURL(tb) : null });
+    setPhoto(dec.bitmap, { name: f.name || 'image', meta: meta, thumbUrl: tb ? URL.createObjectURL(tb) : null });
+    var note = I.t('load.ok', { kind: r.kind.toUpperCase(), w: dec.bitmap.width, h: dec.bitmap.height });
+    if (r.mismatch) note += ' ' + I.t('load.mismatch', { kind: r.kind.toUpperCase() });
+    if (dec.scaled) note += ' ' + I.t('load.scaled', { max: FL.MAX_SIDE });
+    showMsg('#loadMsg', note, true);
+    return { ok: true, kind: r.kind, scaled: dec.scaled, mismatch: r.mismatch };
   }
+  // 예시 사진 3장(직접 찍은 풍경, 메타데이터 제거한 JPEG). 버튼을 누를 때마다 다음 사진으로 넘어간다.
+  var SAMPLES = [{ src: 'assets/sample-sea.jpg', key: 'sample.sea' }, { src: 'assets/sample-daisy.jpg', key: 'sample.daisy' }, { src: 'assets/sample-river.jpg', key: 'sample.river' }];
+  var sampleIdx = 0;
   async function loadSample() {
+    var s = SAMPLES[sampleIdx % SAMPLES.length];
+    sampleIdx++;
     try {
-      var img = new Image();
-      img.src = 'assets/sample.svg';
-      await img.decode();
-      var c = document.createElement('canvas');
-      c.width = 1200; c.height = 1200;
-      c.getContext('2d').drawImage(img, 0, 0, 1200, 1200);
-      var bitmap = await createImageBitmap(c);
-      setPhoto(bitmap, { name: I.t('sample.name'), meta: EX.parse(new ArrayBuffer(0)), thumbUrl: null });
-    } catch (e) { toast(I.t('err.decode')); }
+      var res = await fetch(s.src);
+      if (!res.ok) throw new Error('missing');
+      var bitmap = await createImageBitmap(await res.blob());
+      setPhoto(bitmap, { name: I.t(s.key), meta: EX.parse(new ArrayBuffer(0)), thumbUrl: null, rights: { kind: 'own', url: '', basis: '', note: I.t('rights.sampleNote') } });
+      showMsg('#loadMsg', I.t('load.sampleOk', { n: ((sampleIdx - 1) % SAMPLES.length) + 1, total: SAMPLES.length }), true);
+    } catch (e) { showMsg('#loadMsg', I.t('err.decode')); }
   }
 
-  $('#drop').addEventListener('click', function () { fileInput.click(); });
-  $('#drop').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
-  });
+  $('#pickBtn').addEventListener('click', function () { fileInput.click(); });
   $('#sampleBtn').addEventListener('click', loadSample);
-  $('#newPhotoBtn').addEventListener('click', function () { fileInput.click(); });
   fileInput.addEventListener('change', function () { loadFile(fileInput.files[0]); fileInput.value = ''; });
 
   var dragDepth = 0;
@@ -184,7 +201,7 @@
     e.preventDefault();
     dragDepth++;
     document.body.classList.add('is-dragging');
-    if (view !== 'start') $('#dropOverlay').hidden = false;
+    $('#dropOverlay').hidden = false;
   });
   window.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
   window.addEventListener('dragleave', function (e) {
@@ -203,7 +220,7 @@
   document.addEventListener('paste', function (e) {
     var items = (e.clipboardData && e.clipboardData.items) || [];
     for (var i = 0; i < items.length; i++) {
-      if (items[i].kind === 'file' && /^image\//.test(items[i].type)) {
+      if (items[i].kind === 'file') {
         e.preventDefault();
         loadFile(items[i].getAsFile());
         return;
@@ -214,12 +231,29 @@
   /* ---------- 미리보기 그리기 ---------- */
   var raf = 0;
   function draw() {
-    if (!scene.bitmap || view !== 'edit') return;
+    if (view !== 'edit') return;
+    // 미리보기 캔버스는 저장 파일과 같은 픽셀 크기로 그린다(화면에서는 CSS로 줄여 보여 줌)
     var wh = CV.size(scene.ratio);
     if (pv.width !== wh[0] || pv.height !== wh[1]) { pv.width = wh[0]; pv.height = wh[1]; }
-    layout = CV.render(pctx, wh[0], wh[1], scene, { ui: true, sel: sel, activeText: drag && drag.kind === 'text' ? drag.t.id : null });
+    layout = CV.render(pctx, wh[0], wh[1], scene, { ui: true, sel: sel, activeText: drag && drag.kind === 'text' ? drag.t.id : null, placeholder: '#DCD7E8' });
+    $('#emptyHint').hidden = !!scene.bitmap;
+    // 자동 맞춤으로 글자를 줄였으면 얼마나 줄였는지 알려 준다
+    var parts = [];
+    [['top', 'text.top'], ['bottom', 'text.bottom']].forEach(function (p) {
+      var b = layout.boxes.texts[p[0]];
+      if (b && b.scale < 0.995) parts.push(I.t(p[1]) + ' ' + Math.round(b.scale * 100) + '%');
+    });
+    $('#fitInfo').textContent = parts.length ? I.t('text.fitInfo', { list: parts.join(', ') }) : '';
   }
-  function schedule() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; draw(); }); }
+  // 다음 화면 갱신 때 다시 그린다. 화면 갱신이 멈춘 환경(숨겨진 탭 등)에서도 늦지 않게 짧은 타이머를 함께 건다.
+  function schedule() {
+    if (raf) return;
+    var rafId = 0, tid = 0;
+    function run() { if (!raf) return; raf = 0; cancelAnimationFrame(rafId); clearTimeout(tid); draw(); }
+    raf = 1;
+    rafId = requestAnimationFrame(run);
+    tid = setTimeout(run, 50);
+  }
   CV.onImageReady(schedule);
 
   /* ---------- 선택 ---------- */
@@ -261,7 +295,8 @@
   }
 
   pv.addEventListener('pointerdown', function (e) {
-    if (!scene.bitmap || !layout.img) return;
+    if (!layout.img) return;
+    if (tool === 'redact' && !scene.bitmap) return;
     var p = pointOf(e), W = pv.width, H = pv.height;
     capture(pv, e);
     pv.classList.add('dragging');
@@ -383,7 +418,7 @@
     var inp = $(inputId), cnt = $(cntId);
     inp.addEventListener('input', function () {
       scene.texts[idx].text = inp.value;
-      cnt.textContent = Array.from(inp.value).length + '/40';
+      cnt.textContent = Array.from(inp.value).length + '/80';
       schedule();
     });
   }
@@ -402,6 +437,107 @@
     r.addEventListener('change', function () { scene.style.effect = settings.effect = r.value; saveSettings(); schedule(); });
   });
   $('#strokeChk').addEventListener('change', function (e) { scene.style.stroke = settings.stroke = e.target.checked; saveSettings(); schedule(); });
+  $('#fitChk').addEventListener('change', function (e) { scene.style.fit = settings.fit = e.target.checked; saveSettings(); schedule(); });
+
+  /* ---------- 필름 모드 ---------- */
+  // 필름 고르기: 실제 필름 카메라에서 필름을 고르듯 색감·화질·입자·분위기를 한 번에 정한다 (고른 뒤 세부 조절 가능)
+  var FILM_STOCKS = [
+    { id: 'golden', iso: 400, set: { tone: 'warm', quality: 'normal', grain: 35, leak: true, vignette: true, flash: false } },
+    { id: 'green', iso: 200, set: { tone: 'cool', quality: 'sharp', grain: 20, leak: false, vignette: true, flash: false } },
+    { id: 'mono', iso: 400, set: { tone: 'mono', quality: 'normal', grain: 60, leak: false, vignette: true, flash: false } },
+    { id: 'disposable', iso: 800, set: { tone: 'warm', quality: 'soft', grain: 70, leak: true, vignette: true, flash: true } },
+    { id: 'cinema', iso: '500T', set: { tone: 'tungsten', quality: 'sharp', grain: 45, leak: true, vignette: false, flash: false } },
+    { id: 'vintage', iso: 100, set: { tone: 'faded', quality: 'soft', grain: 50, leak: false, vignette: true, flash: false } }
+  ];
+  function renderStocks() {
+    var box = $('#filmStocks');
+    box.textContent = '';
+    FILM_STOCKS.forEach(function (s) {
+      var on = scene.film.on && scene.film.preset === s.id;
+      var b = el('button', 'stock stock-' + s.id);
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(on));
+      b.appendChild(el('span', 'can', String(s.iso)));
+      var txt = el('span', 'txt');
+      txt.appendChild(el('b', '', I.t('stock.' + s.id)));
+      txt.appendChild(el('small', '', I.t('stock.' + s.id + '.mood')));
+      b.appendChild(txt);
+      b.addEventListener('click', function () { setFilm(Object.assign({ on: true, preset: s.id }, s.set)); });
+      box.appendChild(b);
+    });
+  }
+  // 필름 효과와 날짜 도장은 canvas.js가 사진에 직접 그린다 → 미리보기와 저장 파일이 같다
+  function saveFilm() { settings.film = ST.cleanFilm(scene.film); saveSettings(); }
+  function syncFilm() {
+    var f = scene.film;
+    $('#filmModeBtn').setAttribute('aria-pressed', String(f.on));
+    document.body.classList.toggle('film-on', f.on);
+    $('#filmOn').checked = f.on;
+    $('#filmOpts').classList.toggle('off', !f.on);
+    $('#filmTone').value = f.tone;
+    $$('input[name="filmQuality"]').forEach(function (r) { r.checked = r.value === f.quality; });
+    $('#filmFlash').checked = f.flash;
+    renderStocks();
+    $('#filmGrain').value = f.grain;
+    $('#filmGrainOut').textContent = f.grain;
+    $('#filmLeak').checked = f.leak;
+    $('#filmVignette').checked = f.vignette;
+    $('#filmStamp').checked = f.stamp;
+    if (document.activeElement !== $('#filmDate')) $('#filmDate').value = f.date;
+    $('#filmDate').placeholder = CV.filmDate();
+    $$('input[name="filmPos"]').forEach(function (r) { r.checked = r.value === f.stampPos; });
+  }
+  function setFilm(patch) {
+    scene.film = ST.cleanFilm(Object.assign({}, scene.film, patch));
+    saveFilm();
+    syncFilm();
+    schedule();
+  }
+  $('#filmModeBtn').addEventListener('click', function () { setFilm({ on: !scene.film.on }); });
+  $('#filmOn').addEventListener('change', function (e) { setFilm({ on: e.target.checked }); });
+  // 세부 조절을 하면 '직접 조정'으로 바뀐다
+  $('#filmTone').addEventListener('change', function (e) { setFilm({ tone: e.target.value, preset: 'custom' }); });
+  $$('input[name="filmQuality"]').forEach(function (r) { r.addEventListener('change', function () { setFilm({ quality: r.value, preset: 'custom' }); }); });
+  $('#filmGrain').addEventListener('input', function (e) { setFilm({ grain: Number(e.target.value), preset: 'custom' }); });
+  $('#filmLeak').addEventListener('change', function (e) { setFilm({ leak: e.target.checked, preset: 'custom' }); });
+  $('#filmVignette').addEventListener('change', function (e) { setFilm({ vignette: e.target.checked, preset: 'custom' }); });
+  $('#filmFlash').addEventListener('change', function (e) { setFilm({ flash: e.target.checked, preset: 'custom' }); });
+  $('#filmStamp').addEventListener('change', function (e) { setFilm({ stamp: e.target.checked }); });
+  $('#filmDate').addEventListener('input', function (e) { setFilm({ date: e.target.value }); });
+  $('#filmToday').addEventListener('click', function () { setFilm({ date: CV.filmDate() }); $('#filmDate').value = scene.film.date; });
+  $$('input[name="filmPos"]').forEach(function (r) { r.addEventListener('change', function () { setFilm({ stampPos: r.value }); }); });
+
+  /* ---------- 사진 사용 권한 기록 ---------- */
+  function validUrl(u) { try { var x = new URL(u); return x.protocol === 'https:' || x.protocol === 'http:'; } catch (e) { return false; } }
+  // 결과: { ok, text } — 화면·저장 화면·기록 복사에 같은 문장을 쓴다
+  function rightsSummary() {
+    if (rights.kind === 'own') return { ok: true, text: I.t('rights.okOwn', { note: rights.note ? ' (' + rights.note + ')' : '' }) };
+    if (rights.kind === 'other') {
+      if (!validUrl(rights.url)) return { ok: false, text: I.t('rights.needUrl') };
+      if (!rights.basis) return { ok: false, text: I.t('rights.needBasis') };
+      if (rights.basis === 'license' && !rights.note.trim()) return { ok: false, text: I.t('rights.needLicense') };
+      return { ok: true, text: I.t('rights.okOther', { url: rights.url, basis: I.t('rights.' + rights.basis), note: rights.note ? ' · ' + rights.note : '' }) };
+    }
+    return { ok: false, text: I.t('rights.none') };
+  }
+  function syncRights() {
+    $('#rightsBox').hidden = !scene.bitmap;
+    $$('input[name="rightsKind"]').forEach(function (r) { r.checked = r.value === rights.kind; });
+    $('#rightsOther').hidden = rights.kind !== 'other';
+    $('#rightsUrl').value = rights.url;
+    $('#rightsBasis').value = rights.basis;
+    $('#rightsNote').value = rights.note;
+    var s = rightsSummary(), st = $('#rightsStatus');
+    st.textContent = s.text;
+    st.className = 'rights-status' + (s.ok ? ' ok' : '');
+  }
+  $$('input[name="rightsKind"]').forEach(function (r) {
+    r.addEventListener('change', function () { rights.kind = r.value; syncRights(); });
+  });
+  $('#rightsUrl').addEventListener('input', function (e) { rights.url = e.target.value.trim(); var s = rightsSummary(); $('#rightsStatus').textContent = s.text; $('#rightsStatus').className = 'rights-status' + (s.ok ? ' ok' : ''); });
+  $('#rightsBasis').addEventListener('change', function (e) { rights.basis = e.target.value; syncRights(); });
+  $('#rightsNote').addEventListener('input', function (e) { rights.note = e.target.value; var s = rightsSummary(); $('#rightsStatus').textContent = s.text; $('#rightsStatus').className = 'rights-status' + (s.ok ? ' ok' : ''); });
   $('#resetPosBtn').addEventListener('click', function () {
     scene.texts.forEach(function (t) { t.x = DEFAULT_POS[t.id].x; t.y = DEFAULT_POS[t.id].y; });
     schedule();
@@ -410,7 +546,7 @@
   /* ---------- 빈 곳 자동 추천 ---------- */
   $('#suggestBtn').addEventListener('click', function () {
     var r = SC.suggest.analyze(scene);
-    if (!r) return;
+    if (!r) { showMsg('#loadMsg', I.t('err.needPhoto')); return; }
     scene.texts[0].x = 0.5; scene.texts[0].y = r.top.y;
     scene.texts[1].x = 0.5; scene.texts[1].y = r.bottom.y;
     var changed = scene.style.color !== r.color && (r.color === '#111111' || scene.style.color === '#111111');
@@ -429,7 +565,7 @@
   function runCompare() {
     var grid = $('#cmpGrid');
     grid.textContent = '';
-    var lines = $('#cmpLines').value.split('\n').map(function (s) { return s.trim().slice(0, 40); }).filter(Boolean).slice(0, 6);
+    var lines = $('#cmpLines').value.split('\n').map(function (s) { return s.trim().slice(0, 80); }).filter(Boolean).slice(0, 6);
     if (!lines.length) { grid.appendChild(el('li', 'ln', I.t('cmp.empty'))); return; }
     var idx = cmpTarget(), wh = CV.size(scene.ratio), scale = 360 / Math.max(wh[0], wh[1]);
     lines.forEach(function (line) {
@@ -456,7 +592,6 @@
     });
   }
   $('#compareBtn').addEventListener('click', async function () {
-    if (!scene.bitmap) return;
     await CV.preload(scene);
     var idx = cmpTarget();
     if (!$('#cmpLines').value.trim() && scene.texts[idx].text.trim()) $('#cmpLines').value = scene.texts[idx].text.trim() + '\n';
@@ -472,7 +607,6 @@
   /* ---------- 말풍선 ---------- */
   $$('[data-add-bubble]').forEach(function (b) {
     b.addEventListener('click', function () {
-      if (!scene.bitmap) return;
       var n = scene.bubbles.length;
       var bub = { id: TP.uid('b'), kind: b.dataset.addBubble, text: I.t('bubble.default'), x: 0.5 + (n % 3) * 0.06 - 0.06, y: 0.3 + (n % 3) * 0.05, tx: 0.42, ty: 0.55, size: 5 };
       scene.bubbles.push(bub);
@@ -524,7 +658,6 @@
 
   /* ---------- 스티커 ---------- */
   function addSticker(obj) {
-    if (!scene.bitmap) return;
     var n = scene.stickers.length;
     var s = Object.assign({ id: TP.uid('s'), x: 0.5 + ((n % 4) - 1.5) * 0.08, y: 0.5 + ((n % 3) - 1) * 0.06, s: 0.18, rot: 0 }, obj);
     scene.stickers.push(s);
@@ -777,78 +910,108 @@
     li.appendChild(row);
     return li;
   }
-  function persistTemplates() {
-    if (!TP.saveAll(templates)) { toast(I.t('tpl.storeFail')); templates = TP.list(); return false; }
-    return true;
+  // 템플릿 목록은 항상 저장소에서 다시 읽어 그린다(화면과 저장 데이터가 어긋나지 않도록)
+  function reloadTemplates() { templates = TP.list(); renderTemplateList(); }
+  var TPL_ERR = { syntax: 'tpl.errSyntax', missing: 'tpl.errMissing', notObject: 'tpl.errNotObject', tooBig: 'tpl.errTooBig', full: 'tpl.full', store: 'tpl.storeFail', notFound: 'tpl.errNotFound' };
+  function tplFail(r) {
+    var msg = I.t(TPL_ERR[r.code] || 'tpl.bad', { max: TP.MAX, fields: (r.missing || []).join(', '), detail: r.detail || '' });
+    showMsg('#tplMsg', msg + ' ' + I.t('tpl.kept', { n: TP.list().length }));
+  }
+  function createTemplate(name) {
+    var r = TP.create(scene, (name || '').trim() || I.t('tpl.defaultName', { n: TP.list().length + 1 }));
+    if (!r.ok) { tplFail(r); return r; }
+    reloadTemplates();
+    showMsg('#tplMsg', I.t('tpl.saved', { name: r.template.name }), true);
+    return r;
+  }
+  function loadTemplate(id) {
+    var t = TP.get(id);
+    if (!t) { tplFail({ code: 'notFound' }); return { ok: false }; }
+    TP.applyTo(scene, t);
+    syncControls();
+    select(null);
+    refreshCaption();
+    showMsg('#tplMsg', I.t('tpl.applied', { name: t.name }), true);
+    return { ok: true, template: t };
+  }
+  function updateTemplate(id, name, useLayout) {
+    var r = TP.update(id, { name: name, layout: useLayout ? scene : null });
+    if (!r.ok) { tplFail(r); return r; }
+    editingTpl = null;
+    reloadTemplates();
+    showMsg('#tplMsg', I.t('tpl.updated', { name: r.template.name }), true);
+    return r;
+  }
+  function deleteTemplate(id) {
+    var t = TP.get(id);
+    var r = TP.remove(id);
+    if (!r.ok) { tplFail(r); return r; }
+    if (editingTpl === id) editingTpl = null;
+    reloadTemplates();
+    showMsg('#tplMsg', I.t('tpl.deleted', { name: t ? t.name : '' }), true);
+    return r;
+  }
+  function importTemplateText(text) {
+    var r = TP.importText(text);
+    if (!r.ok) { tplFail(r); return r; }
+    reloadTemplates();
+    showMsg('#tplMsg', I.t('tpl.imported', { name: r.template.name }), true);
+    return r;
+  }
+  function editRow(t) {
+    var box = el('div', 'editrow');
+    var lab = el('label', '', I.t('tpl.newName'));
+    var inp = el('input', 'input');
+    inp.type = 'text';
+    inp.maxLength = 30;
+    inp.value = t.name;
+    inp.id = 'tplEditName-' + t.id;
+    lab.htmlFor = inp.id;
+    var chkLab = el('label');
+    var chk = el('input');
+    chk.type = 'checkbox';
+    chkLab.appendChild(chk);
+    chkLab.appendChild(document.createTextNode(I.t('tpl.useLayout')));
+    var row = el('div', 'row');
+    row.appendChild(button('btn sm primary', I.t('tpl.saveEdit'), function () { updateTemplate(t.id, inp.value, chk.checked); }));
+    row.appendChild(button('btn sm', I.t('tpl.cancel'), function () { editingTpl = null; renderTemplateList(); }));
+    box.appendChild(lab);
+    box.appendChild(inp);
+    box.appendChild(chkLab);
+    box.appendChild(row);
+    setTimeout(function () { inp.focus(); }, 0);
+    return box;
   }
   function renderTemplateList() {
     var ul = $('#tplList');
     ul.textContent = '';
+    $('#tplCount').textContent = I.t('tpl.count', { n: templates.length, max: TP.MAX });
     if (!templates.length) { ul.appendChild(el('li', 'tpl empty', I.t('tpl.empty'))); return; }
     templates.forEach(function (t) {
-      ul.appendChild(templateItem(t, [
-        button('btn sm primary', I.t('tpl.apply'), function () {
-          TP.applyTo(scene, t);
-          syncControls();
-          select(null);
-          refreshCaption();
-          toast(I.t('tpl.applied', { name: t.name }));
-        }),
+      var li = templateItem(t, [
+        button('btn sm primary', I.t('tpl.apply'), function () { loadTemplate(t.id); }),
+        button('btn sm', I.t('tpl.edit'), function () { editingTpl = t.id; renderTemplateList(); }),
         button('btn sm', I.t('tpl.export'), function () {
-          var blob = new Blob([JSON.stringify(t, null, 2)], { type: 'application/json' });
+          var blob = new Blob([TP.toExport(t)], { type: 'application/json' });
           download(blob, (t.name.replace(/[^\w가-힣-]+/g, '_') || 'template') + '.hancut.json');
         }),
-        button('btn sm', I.t('tpl.delete'), function () {
-          templates = templates.filter(function (x) { return x.id !== t.id; });
-          persistTemplates();
-          renderTemplateList();
-        })
-      ]));
+        button('btn sm', I.t('tpl.delete'), function () { deleteTemplate(t.id); })
+      ]);
+      li.dataset.id = t.id;
+      if (editingTpl === t.id) li.appendChild(editRow(t));
+      ul.appendChild(li);
     });
   }
-  function renderStartTemplates() {
-    var box = $('#tplStart'), ul = $('#tplStartList');
-    box.hidden = !templates.length;
-    ul.textContent = '';
-    templates.forEach(function (t) {
-      ul.appendChild(templateItem(t, [button('btn sm primary', I.t('tpl.use'), function () {
-        pendingTemplate = t;
-        renderPending();
-      })]));
-    });
-  }
-  function renderPending() {
-    var box = $('#pendingTpl');
-    box.hidden = !pendingTemplate;
-    if (pendingTemplate) $('#pendingText').textContent = I.t('start.pending', { name: pendingTemplate.name });
-  }
-  $('#pendingCancel').addEventListener('click', function () { pendingTemplate = null; renderPending(); });
   $('#tplSave').addEventListener('click', function () {
-    if (templates.length >= TP.MAX) { toast(I.t('tpl.full', { max: TP.MAX })); return; }
-    var name = $('#tplName').value.trim() || I.t('tpl.defaultName', { n: templates.length + 1 });
-    var t = TP.fromScene(scene, name);
-    templates.unshift(t);
-    if (!persistTemplates()) return;
-    $('#tplName').value = '';
-    renderTemplateList();
-    toast(I.t('tpl.saved', { name: t.name }));
+    if (createTemplate($('#tplName').value).ok) $('#tplName').value = '';
   });
   $('#tplImport').addEventListener('click', function () { $('#tplFile').click(); });
   $('#tplFile').addEventListener('change', async function (e) {
     var f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
-    try {
-      if (f.size > 2 * 1024 * 1024) throw new Error('too big');
-      var t = TP.clean(JSON.parse(await f.text()));
-      if (!t) throw new Error('bad');
-      if (templates.length >= TP.MAX) { toast(I.t('tpl.full', { max: TP.MAX })); return; }
-      t.id = TP.uid('t');
-      templates.unshift(t);
-      if (!persistTemplates()) return;
-      renderTemplateList();
-      toast(I.t('tpl.imported', { name: t.name }));
-    } catch (err) { toast(I.t('tpl.bad')); }
+    if (f.size > 2 * 1024 * 1024) { tplFail({ code: 'tooBig' }); return; }
+    importTemplateText(await f.text());
   });
 
   /* ---------- 숨은 정보 메모 ---------- */
@@ -927,6 +1090,9 @@
     CV.render(cx, wh[0], wh[1], scene, {});
     cx.restore();
     $('#checkCaption').textContent = wh[0] + ' × ' + wh[1];
+    var rs = rightsSummary(), cr = $('#checkRights');
+    cr.textContent = I.t('rights.label') + ': ' + rs.text;
+    cr.className = 'rights-status' + (rs.ok ? ' ok' : '');
     $$('input[name="format"]').forEach(function (r) { r.checked = r.value === settings.format; });
     updateSaveLabel();
   }
@@ -940,7 +1106,13 @@
   }
   $$('input[name="saveRatio"]').forEach(function (r) { r.addEventListener('change', updateSaveLabel); });
   $('#toCheckBtn').addEventListener('click', async function () {
-    if (!scene.bitmap) return;
+    if (!scene.bitmap) { showMsg('#loadMsg', I.t('err.needPhoto')); return; }
+    // 찰칵: 셔터를 누르면 미리보기가 하얗게 번쩍인 뒤 저장 화면으로 넘어간다
+    var photoBox = $('#viewEdit .film-photo');
+    photoBox.classList.remove('flash');
+    void photoBox.offsetWidth;
+    photoBox.classList.add('flash');
+    await wait(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260);
     await CV.preload(scene);
     $('#doneCard').hidden = true;
     $$('input[name="saveRatio"]').forEach(function (r) { r.checked = r.value === scene.ratio; });
@@ -956,22 +1128,54 @@
     return 'hancut_' + base + (many ? '_' + ratio.replace(':', 'x') : '') + (fmt === 'jpeg' ? '.jpg' : '.png');
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  var lastReports = [];
+  // 저장 파일 대조 결과: 비율마다 "미리보기 | 저장한 파일"을 나란히, 픽셀 차이와 함께
+  function renderMatch(reports) {
+    var box = $('#doneMatch');
+    box.textContent = '';
+    reports.forEach(function (x) {
+      var r = x.report, pair = el('div', 'pair');
+      [[r.expected, I.t('match.preview', { ratio: x.ratio, w: r.expectedW, h: r.expectedH })], [r.saved, I.t('match.file', { w: r.w, h: r.h })]].forEach(function (p) {
+        var f = el('figure');
+        var c = el('canvas');
+        var s = 220 / Math.max(p[0].width, p[0].height);
+        c.width = Math.round(p[0].width * s); c.height = Math.round(p[0].height * s);
+        c.getContext('2d').drawImage(p[0], 0, 0, c.width, c.height);
+        f.appendChild(c);
+        f.appendChild(el('figcaption', '', p[1]));
+        pair.appendChild(f);
+      });
+      var text;
+      if (!r.sameSize) text = I.t('match.sizeDiff', { ratio: x.ratio });
+      else if (r.diffPixels === 0) text = I.t('match.same', { ratio: x.ratio });
+      else if (x.fmt === 'jpeg' && r.mean < 3) text = I.t('match.jpeg', { ratio: x.ratio, mean: r.mean.toFixed(2) });
+      else text = I.t('match.diff', { ratio: x.ratio, n: r.diffPixels });
+      box.appendChild(pair);
+      box.appendChild(el('span', 'verdict', text));
+    });
+  }
   $('#saveBtn').addEventListener('click', async function () {
     var btn = $('#saveBtn');
     btn.disabled = true;
     btn.textContent = I.t('check.saving');
     try {
-      var fmt = settings.format, ratios = chosenRatios(), many = ratios.length > 1, saved = [], leftovers = 0;
+      var fmt = settings.format, ratios = chosenRatios(), many = ratios.length > 1, saved = [], leftovers = 0, reports = [];
+      if (document.fonts && document.fonts.ready) await document.fonts.ready; // 글꼴 준비가 끝난 뒤 저장
       for (var i = 0; i < ratios.length; i++) {
         // 비율만 바꾼 복사본으로 저장: 글자·스티커·말풍선은 비율 좌표라 크기마다 다시 놓인다
-        var blob = await CV.exportBlob(Object.assign({}, scene, { ratio: ratios[i] }), fmt, 0.92);
+        var shot = Object.assign({}, scene, { ratio: ratios[i] });
+        var blob = await CV.exportBlob(shot, fmt, 0.92);
         var verify = EX.inspectOutput(await blob.arrayBuffer());
         leftovers += verify.leftovers;
         var name = downloadName(fmt, ratios[i], many);
         download(blob, name);
         saved.push(I.t('done.file', { name: name, size: fmtBytes(blob.size) }));
+        reports.push({ ratio: ratios[i], fmt: fmt, report: await CV.compareWithFile(shot, blob) });
         if (i < ratios.length - 1) await wait(400); // 브라우저가 연속 내려받기를 처리할 틈
       }
+      lastReports = reports;
+      renderMatch(reports);
+      $('#doneRights').textContent = I.t('rights.label') + ': ' + rightsSummary().text;
       var card = $('#doneCard');
       card.hidden = false;
       card.className = leftovers ? 'done bad' : 'done';
@@ -994,8 +1198,14 @@
       updateSaveLabel();
     }
   });
-  $('#againBtn').addEventListener('click', function () { show('start'); });
+  $('#againBtn').addEventListener('click', function () { show('edit'); fileInput.click(); });
   $('#editMoreBtn').addEventListener('click', function () { show('edit'); });
+  $('#copyRightsBtn').addEventListener('click', function () {
+    var text = [I.t('rights.label') + ': ' + rightsSummary().text].concat(
+      $$('#doneFile li').length ? $$('#doneFile li').map(function (li) { return '- ' + li.textContent; }) : ['- ' + $('#doneFile').textContent]).join('\n');
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast(I.t('rights.copied')); }, function () { toast(text); });
+    else toast(text);
+  });
 
   /* ---------- 외부 전송 시험 ---------- */
   $('#cspTestBtn').addEventListener('click', async function () {
@@ -1023,13 +1233,15 @@
     $('#sizeRange').value = scene.style.size;
     $('#sizeOut').textContent = scene.style.size;
     $('#strokeChk').checked = scene.style.stroke;
+    $('#fitChk').checked = scene.style.fit !== false;
+    syncFilm();
     $$('input[name="color"]').forEach(function (r) { r.checked = r.value === scene.style.color; });
     $$('input[name="effect"]').forEach(function (r) { r.checked = r.value === scene.style.effect; });
     $$('input[name="ratio"]').forEach(function (r) { r.checked = r.value === scene.ratio; });
     $('#textTop').value = scene.texts[0].text;
     $('#textBottom').value = scene.texts[1].text;
-    $('#cntTop').textContent = Array.from(scene.texts[0].text).length + '/40';
-    $('#cntBottom').textContent = Array.from(scene.texts[1].text).length + '/40';
+    $('#cntTop').textContent = Array.from(scene.texts[0].text).length + '/80';
+    $('#cntBottom').textContent = Array.from(scene.texts[1].text).length + '/80';
   }
   function refresh() {
     updateThemeBtn();
@@ -1040,8 +1252,8 @@
     renderStickerPanel();
     renderDrawer();
     renderTemplateList();
-    renderStartTemplates();
-    renderPending();
+    syncRights();
+    syncFilm();
     if (view === 'check') buildCheck();
     updateSaveLabel();
     schedule();
@@ -1049,10 +1261,16 @@
 
   /* ---------- 시작 ---------- */
   syncControls();
-  var startLang = settings.lang || ((navigator.language || 'ko').toLowerCase().indexOf('ko') === 0 ? 'ko' : 'en');
+  var nav = (navigator.language || 'ko').toLowerCase().slice(0, 2);
+  var startLang = settings.lang || (['ko', 'zh', 'ja'].indexOf(nav) >= 0 ? nav : (nav === 'en' ? 'en' : 'ko'));
   setLang(startLang, false);
-  show('start');
+  show('edit');
 
-  // 테스트·시연용 읽기 전용 노출
-  SC.app = { scene: scene, loadFile: loadFile, loadSample: loadSample };
+  // 자동 테스트(tests.html)가 화면과 같은 경로로 기능을 부르기 위한 창구
+  SC.app = {
+    scene: scene, loadFile: loadFile, loadSample: loadSample, draw: draw, select: select,
+    createTemplate: createTemplate, loadTemplate: loadTemplate, updateTemplate: updateTemplate, deleteTemplate: deleteTemplate,
+    importTemplateText: importTemplateText, templates: function () { return templates.slice(); },
+    lastReports: function () { return lastReports; }
+  };
 })();

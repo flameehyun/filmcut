@@ -90,7 +90,7 @@ js/exif.js          EXIF 파서, 저장본 검사
 js/i18n.js          한국어·영어 문구 (앱 이름은 app.name 한 줄)
 js/storage.js       설정 저장과 손상 시 복구
 js/theme-init.js    첫 화면 테마 깜빡임 방지
-assets/sample.svg   예시 사진
+assets/sample-*.jpg 예시 사진 3장 (제작자가 직접 찍은 사진, 메타데이터 제거)
 docs/               기획서, 스크린샷
 ```
 

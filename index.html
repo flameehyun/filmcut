@@ -16,89 +16,106 @@
   <header class="bar">
     <a class="logo" href="./">
       <svg class="mark" viewBox="0 0 30 26" aria-hidden="true">
-        <path d="M4 2 h22 a3 3 0 0 1 3 3 v11 a3 3 0 0 1 -3 3 h-12 l-6 5 v-5 h-4 a3 3 0 0 1 -3 -3 v-11 a3 3 0 0 1 3 -3 z" fill="#FFD6C6" stroke="#2A2440" stroke-width="1.8" stroke-linejoin="round"/>
-        <circle cx="10" cy="10.5" r="1.8" fill="#2A2440"/><circle cx="20" cy="10.5" r="1.8" fill="#2A2440"/>
-        <path d="M11 14 q4 3 8 0" fill="none" stroke="#2A2440" stroke-width="1.6" stroke-linecap="round"/>
+        <rect x="21" y="2.6" width="5" height="3.4" rx="1" fill="#E2553F" stroke="#2A2440" stroke-width="1.2"/>
+        <rect x="1.5" y="5.5" width="27" height="18" rx="3" fill="#F6C344" stroke="#2A2440" stroke-width="1.6"/>
+        <rect x="2.3" y="14" width="25.4" height="5" fill="#2F8F6B"/>
+        <rect x="4" y="8" width="6" height="3.6" rx="1" fill="#CFE8F6" stroke="#2A2440" stroke-width="1.1"/>
+        <rect x="20" y="8" width="6" height="3.6" rx="0.8" fill="#FFFFFF" stroke="#2A2440" stroke-width="1.1"/>
+        <circle cx="15" cy="15" r="5.4" fill="#2A2440"/>
+        <circle cx="15" cy="15" r="2.8" fill="#6E7FD0"/>
+        <circle cx="13.9" cy="13.9" r="0.9" fill="#FFFFFF"/>
       </svg>
       <span data-i18n="app.name">한컷공방</span>
     </a>
     <ol class="steps" data-i18n-attr="aria-label:steps.label">
-      <li data-step="start"><span data-i18n="step.start">시작</span></li>
       <li data-step="edit"><span data-i18n="step.edit">편집</span></li>
       <li data-step="check"><span data-i18n="step.check">저장</span></li>
     </ol>
     <div class="right">
+      <button type="button" class="filmbtn" id="filmModeBtn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6.5" width="19" height="13" rx="2.5"/><circle cx="12" cy="13" r="3.6"/><path d="M15.5 6.5l-1.2-2.5h-4.6L8.5 6.5"/></svg><span data-i18n="film.mode">필름 모드</span></button>
       <div class="seg" role="group" data-i18n-attr="aria-label:lang.label">
         <button type="button" data-lang="ko" aria-pressed="true">KO</button>
         <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        <button type="button" data-lang="zh" aria-pressed="false" lang="zh">中文</button>
+        <button type="button" data-lang="ja" aria-pressed="false" lang="ja">日本語</button>
       </div>
       <button type="button" class="themebtn" id="themeBtn" data-i18n-attr="title:theme.label"></button>
     </div>
   </header>
 
   <main id="main">
-    <!-- 시작 -->
-    <section class="view start" id="viewStart">
-      <h1 data-i18n="start.title">오늘은 어떤 한 컷을 만들까요?</h1>
-      <p class="sub" data-i18n="start.sub">사진에 글자를 얹고, 스티커와 말풍선으로 꾸며요.</p>
-      <div class="drop" id="drop" role="button" tabindex="0" data-i18n-attr="aria-label:start.dropLabel">
-        <span class="tape tl"></span><span class="tape tr"></span>
-        <span class="big" data-i18n="start.drop">사진을 여기에 붙여 주세요</span>
-        <span class="how"><span data-i18n="start.how1">끌어다 놓거나</span> <kbd>Ctrl</kbd> + <kbd>V</kbd><span data-i18n="start.how2">, 아니면</span> <span class="btn sm" data-i18n="start.pick">파일 고르기</span></span>
-        <span class="formats" data-i18n="start.formats">JPG · PNG · WEBP · 최대 40MB</span>
-      </div>
-      <button type="button" class="btn" id="sampleBtn" data-i18n="start.sample">예시 사진으로 해보기</button>
-      <div class="pending" id="pendingTpl" hidden>
-        <span id="pendingText"></span>
-        <button type="button" class="btn sm" id="pendingCancel" data-i18n="start.pendingCancel">취소</button>
-      </div>
-      <div class="tplstart" id="tplStart" hidden>
-        <h2 data-i18n="start.tplTitle">내 템플릿으로 시작</h2>
-        <ul class="tpls" id="tplStartList"></ul>
-      </div>
-      <ul class="promise">
-        <li class="chip c2" data-i18n="promise.sticker">스티커 직접 그려 붙이기</li>
-        <li class="chip c3" data-i18n="promise.bubble">말풍선·예능 자막</li>
-        <li class="chip c1" data-i18n="promise.template">내 템플릿으로 10초 만에</li>
-      </ul>
-    </section>
-
-    <!-- 편집 -->
-    <section class="view editor" id="viewEdit" hidden>
+    <!-- 편집 (첫 화면) -->
+    <section class="view editor" id="viewEdit">
       <div class="stage">
-        <figure class="polaroid">
-          <span class="tape top"></span>
-          <canvas id="preview" width="1080" height="1080" tabindex="0" data-i18n-attr="aria-label:edit.canvasLabel"></canvas>
+        <div class="loadbar">
+          <button type="button" class="btn primary" id="pickBtn" data-i18n="load.pick">사진 불러오기</button>
+          <button type="button" class="btn" id="sampleBtn" data-i18n="load.sample">예시 사진</button>
+          <span class="hint" data-i18n="load.hint">PNG · JPEG · 최대 40MB · 끌어다 놓기, Ctrl+V도 돼요</span>
+        </div>
+        <p class="loadmsg" id="loadMsg" role="alert" hidden></p>
+        <figure class="film">
+          <div class="film-photo">
+            <canvas id="preview" width="1080" height="1080" tabindex="0" data-i18n-attr="aria-label:edit.canvasLabel"></canvas>
+            <span class="emptyhint" id="emptyHint" data-i18n="load.empty">사진을 불러오면 여기에 미리보기가 떠요. 문구는 지금 바로 써 볼 수 있어요.</span>
+          </div>
           <figcaption id="caption"></figcaption>
         </figure>
+        <div class="shutter-row">
+          <button type="button" class="shutter" id="toCheckBtn"><span class="shutter-dot" aria-hidden="true"></span><span data-i18n="edit.toCheck">저장하러 가기</span></button>
+        </div>
         <div class="memo" id="metaMemo" hidden>
           <strong id="metaTitle"></strong>
           <span id="metaDetail"></span>
         </div>
+        <section class="rights" id="rightsBox" hidden aria-labelledby="rightsTitle">
+          <h3 id="rightsTitle" data-i18n="rights.title">이 사진의 사용 권한</h3>
+          <div class="pills small" role="radiogroup" data-i18n-attr="aria-label:rights.title">
+            <label><input type="radio" name="rightsKind" value="own"><span data-i18n="rights.own">내가 만든 사진</span></label>
+            <label><input type="radio" name="rightsKind" value="other"><span data-i18n="rights.other">다른 사람 자료</span></label>
+          </div>
+          <div class="rights-other" id="rightsOther" hidden>
+            <label for="rightsUrl" data-i18n="rights.url">원본 출처 URL</label>
+            <input id="rightsUrl" class="input" type="url" maxlength="300" autocomplete="off" placeholder="https://">
+            <label for="rightsBasis" data-i18n="rights.basis">사용 허가 근거</label>
+            <select id="rightsBasis" class="input">
+              <option value="" data-i18n="rights.pick">고르세요</option>
+              <option value="license" data-i18n="rights.license">라이선스</option>
+              <option value="terms" data-i18n="rights.terms">이용약관</option>
+              <option value="class" data-i18n="rights.class">수업 제공</option>
+            </select>
+            <input id="rightsNote" class="input" type="text" maxlength="80" autocomplete="off" data-i18n-attr="placeholder:rights.notePh">
+          </div>
+          <p class="rights-status" id="rightsStatus" aria-live="polite"></p>
+        </section>
       </div>
 
       <div class="panel">
         <div class="book" id="book" data-tool="text">
           <div class="idx" role="tablist" data-i18n-attr="aria-label:edit.tabs">
-            <button type="button" role="tab" class="t-lav" id="tab-text" aria-controls="pane-text" aria-selected="true" data-tool="text"><span data-i18n="tab.text">문구</span></button>
-            <button type="button" role="tab" class="t-peach" id="tab-bubble" aria-controls="pane-bubble" aria-selected="false" tabindex="-1" data-tool="bubble"><span data-i18n="tab.bubble">말풍선</span></button>
-            <button type="button" role="tab" class="t-mint" id="tab-sticker" aria-controls="pane-sticker" aria-selected="false" tabindex="-1" data-tool="sticker"><span data-i18n="tab.sticker">스티커</span></button>
-            <button type="button" role="tab" class="t-butter" id="tab-size" aria-controls="pane-size" aria-selected="false" tabindex="-1" data-tool="size"><span data-i18n="tab.size">사이즈</span></button>
-            <button type="button" role="tab" class="t-gray" id="tab-redact" aria-controls="pane-redact" aria-selected="false" tabindex="-1" data-tool="redact"><span data-i18n="tab.redact">가리기</span></button>
-            <button type="button" role="tab" class="t-lav" id="tab-template" aria-controls="pane-template" aria-selected="false" tabindex="-1" data-tool="template"><span data-i18n="tab.template">템플릿</span></button>
+            <button type="button" role="tab" id="tab-text" aria-controls="pane-text" aria-selected="true" data-tool="text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span data-i18n="tab.text">문구</span></button>
+            <button type="button" role="tab" id="tab-bubble" aria-controls="pane-bubble" aria-selected="false" tabindex="-1" data-tool="bubble"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><span data-i18n="tab.bubble">말풍선</span></button>
+            <button type="button" role="tab" id="tab-sticker" aria-controls="pane-sticker" aria-selected="false" tabindex="-1" data-tool="sticker"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0M9 10h.01M15 10h.01"/></svg><span data-i18n="tab.sticker">스티커</span></button>
+            <button type="button" role="tab" id="tab-size" aria-controls="pane-size" aria-selected="false" tabindex="-1" data-tool="size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v16h16M2 6h16v16"/></svg><span data-i18n="tab.size">사이즈</span></button>
+            <button type="button" role="tab" id="tab-redact" aria-controls="pane-redact" aria-selected="false" tabindex="-1" data-tool="redact"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M3 4h7M14 20h7"/></svg><span data-i18n="tab.redact">가리기</span></button>
+            <button type="button" role="tab" id="tab-film" aria-controls="pane-film" aria-selected="false" tabindex="-1" data-tool="film"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/></svg><span data-i18n="tab.film">필름</span></button>
+            <button type="button" role="tab" id="tab-template" aria-controls="pane-template" aria-selected="false" tabindex="-1" data-tool="template"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><span data-i18n="tab.template">템플릿</span></button>
           </div>
 
           <!-- 문구·효과 -->
           <div class="pane" id="pane-text" role="tabpanel" aria-labelledby="tab-text">
             <div class="field">
               <label for="textTop" data-i18n="text.top">위 문구</label>
-              <div class="inputwrap"><input id="textTop" class="input" type="text" maxlength="40" autocomplete="off" data-i18n-attr="placeholder:text.topPh"><small id="cntTop">0/40</small></div>
+              <div class="inputwrap"><textarea id="textTop" class="input caption" rows="2" maxlength="80" autocomplete="off" data-i18n-attr="placeholder:text.topPh"></textarea><small id="cntTop">0/80</small></div>
             </div>
             <div class="field">
               <label for="textBottom" data-i18n="text.bottom">아래 문구</label>
-              <div class="inputwrap"><input id="textBottom" class="input" type="text" maxlength="40" autocomplete="off" data-i18n-attr="placeholder:text.bottomPh"><small id="cntBottom">0/40</small></div>
+              <div class="inputwrap"><textarea id="textBottom" class="input caption" rows="2" maxlength="80" autocomplete="off" data-i18n-attr="placeholder:text.bottomPh"></textarea><small id="cntBottom">0/80</small></div>
             </div>
             <p class="hint em-hint" data-i18n="text.emHint">*별표*로 감싼 단어는 크고 다른 색으로 강조돼요.</p>
+            <div class="row fitrow">
+              <label class="switch"><input type="checkbox" id="fitChk"><span data-i18n="text.fit">긴 문구 자동 맞춤</span></label>
+              <span class="hint" id="fitInfo" aria-live="polite"></span>
+            </div>
             <div class="row">
               <button type="button" class="btn sm" id="suggestBtn" data-i18n="text.suggest">글자 자리 추천</button>
               <button type="button" class="btn sm" id="compareBtn" data-i18n="text.compare">문구 여러 개 비교</button>
@@ -264,6 +281,60 @@
             <button type="button" class="btn sm" id="clearRedactBtn" data-i18n="redact.clear">모두 지우기</button>
           </div>
 
+          <!-- 필름 -->
+          <div class="pane" id="pane-film" role="tabpanel" aria-labelledby="tab-film" hidden>
+            <label class="switch big"><input type="checkbox" id="filmOn"><span data-i18n="film.on">필름 사진으로 만들기</span></label>
+            <p class="hint" data-i18n="film.hint">미리보기와 저장 파일 모두 필름 카메라로 찍은 사진처럼 나와요. 문구·스티커·말풍선은 그 위에 선명하게 얹혀요.</p>
+            <fieldset class="field">
+              <legend data-i18n="film.pick">필름 고르기</legend>
+              <div class="stocks" id="filmStocks" role="radiogroup" data-i18n-attr="aria-label:film.pick"></div>
+            </fieldset>
+            <div class="filmopts" id="filmOpts">
+              <div class="field two">
+                <div class="field">
+                  <label for="filmTone" data-i18n="film.tone">필름 색감</label>
+                  <select id="filmTone" class="input">
+                    <option value="warm" data-i18n="film.warm">따뜻하게</option>
+                    <option value="cool" data-i18n="film.cool">산뜻하게</option>
+                    <option value="tungsten" data-i18n="film.tungsten">푸른 밤</option>
+                    <option value="faded" data-i18n="film.faded">누렇게 바램</option>
+                    <option value="mono" data-i18n="film.mono">흑백</option>
+                    <option value="none" data-i18n="film.none">원본 색</option>
+                  </select>
+                </div>
+                <fieldset class="field">
+                  <legend data-i18n="film.quality">화질</legend>
+                  <div class="pills small">
+                    <label><input type="radio" name="filmQuality" value="sharp"><span data-i18n="film.sharp">선명</span></label>
+                    <label><input type="radio" name="filmQuality" value="normal"><span data-i18n="film.normal">보통</span></label>
+                    <label><input type="radio" name="filmQuality" value="soft"><span data-i18n="film.soft">흐릿</span></label>
+                  </div>
+                </fieldset>
+              </div>
+              <div class="field">
+                <label for="filmGrain"><span data-i18n="film.grain">입자</span> <output id="filmGrainOut" for="filmGrain">35</output></label>
+                <input id="filmGrain" type="range" min="0" max="100" step="5" value="35">
+              </div>
+              <div class="row">
+                <label class="switch"><input type="checkbox" id="filmLeak"><span data-i18n="film.leak">빛샘</span></label>
+                <label class="switch"><input type="checkbox" id="filmVignette"><span data-i18n="film.vignette">가장자리 어둡게</span></label>
+                <label class="switch"><input type="checkbox" id="filmFlash"><span data-i18n="film.flash">플래시</span></label>
+              </div>
+              <fieldset class="field stampbox">
+                <legend data-i18n="film.stamp">날짜 도장</legend>
+                <label class="switch"><input type="checkbox" id="filmStamp"><span data-i18n="film.stampOn">날짜 도장 찍기</span></label>
+                <div class="row nowrap">
+                  <input id="filmDate" class="input mono" type="text" maxlength="14" autocomplete="off" data-i18n-attr="aria-label:film.date">
+                  <button type="button" class="btn sm" id="filmToday" data-i18n="film.today">오늘 날짜</button>
+                </div>
+                <div class="pills small">
+                  <label><input type="radio" name="filmPos" value="left"><span data-i18n="film.left">왼쪽 아래</span></label>
+                  <label><input type="radio" name="filmPos" value="right"><span data-i18n="film.right">오른쪽 아래</span></label>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+
           <!-- 템플릿 -->
           <div class="pane" id="pane-template" role="tabpanel" aria-labelledby="tab-template" hidden>
             <div class="field">
@@ -277,13 +348,11 @@
             <ul class="tpls" id="tplList"></ul>
             <div class="row">
               <button type="button" class="btn sm" id="tplImport" data-i18n="tpl.import">템플릿 파일 가져오기</button>
+              <span class="hint" id="tplCount"></span>
             </div>
+            <p class="loadmsg" id="tplMsg" role="alert" hidden></p>
           </div>
 
-          <div class="foot">
-            <button type="button" class="btn" id="newPhotoBtn" data-i18n="edit.newPhoto">다른 사진</button>
-            <button type="button" class="btn primary" id="toCheckBtn" data-i18n="edit.toCheck">저장하러 가기 →</button>
-          </div>
         </div>
       </div>
     </section>
@@ -291,15 +360,15 @@
     <!-- 저장 -->
     <section class="view check" id="viewCheck" hidden>
       <div class="side">
-        <figure class="polaroid tilt">
-          <span class="tape top"></span>
-          <canvas id="checkPreview" width="540" height="540"></canvas>
+        <figure class="film">
+          <div class="film-photo"><canvas id="checkPreview" width="540" height="540"></canvas></div>
           <figcaption id="checkCaption"></figcaption>
         </figure>
       </div>
       <div class="checkmain">
         <h2 data-i18n="check.title">이대로 저장할까요?</h2>
         <p class="progress" data-i18n="check.auto">사진 속 촬영 위치 같은 숨은 정보는 저장할 때 자동으로 빠져요.</p>
+        <p class="rights-status" id="checkRights"></p>
         <fieldset class="fmt">
           <legend data-i18n="check.format">저장 형식</legend>
           <div class="pills">
@@ -329,9 +398,12 @@
           <strong data-i18n="done.title">저장했어요</strong>
           <span id="doneFile"></span>
           <span id="doneVerify"></span>
+          <span id="doneRights"></span>
+          <div class="match" id="doneMatch"></div>
           <div class="row">
             <button type="button" class="btn sm" id="againBtn" data-i18n="done.again">새 사진으로 시작</button>
             <button type="button" class="btn sm" id="editMoreBtn" data-i18n="done.edit">계속 편집하기</button>
+            <button type="button" class="btn sm" id="copyRightsBtn" data-i18n="rights.copy">사용 권한 기록 복사</button>
           </div>
         </div>
       </div>
@@ -366,12 +438,14 @@
   <ul class="cmp-grid" id="cmpGrid"></ul>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
+<input type="file" id="fileInput" accept="image/*" hidden>
 <input type="file" id="tplFile" accept="application/json,.json" hidden>
 
 <script src="js/storage.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/i18n-more.js"></script>
 <script src="js/exif.js"></script>
+<script src="js/files.js"></script>
 <script src="js/canvas.js"></script>
 <script src="js/template.js"></script>
 <script src="js/suggest.js"></script>

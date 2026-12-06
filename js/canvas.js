@@ -46,9 +46,30 @@ SC.canvas = (function () {
     var base = font(fontKey, fs), em = font(fontKey, fs * EM_SCALE);
     function m(t, isEm) { ctx.font = isEm ? em : base; return ctx.measureText(t).width; }
     function wordW(w) { return w.segs.reduce(function (a, s) { return a + m(s.t, s.em); }, 0); }
-    var words = [];
-    toWords(parseRuns(str)).forEach(function (w) {
+    var space = m(' ', false), lines = [], broke = false;
+    // Enter로 나눈 문단마다 따로 줄을 짠다 (빈 문단은 빈 줄로 남긴다)
+    String(str).split('\n').forEach(function (para) {
+      var r = wrapParagraph(para);
+      if (r.broke) broke = true;
+      if (r.lines.length) lines = lines.concat(r.lines); else lines.push({ words: [], w: 0 });
+    });
+    lines.forEach(function (l) {
+      var big = l.words.some(function (w) { return w.segs.some(function (s) { return s.em; }); });
+      l.size = big ? fs * EM_SCALE : fs;
+      l.h = l.size * 1.18;
+    });
+    return {
+      lines: lines, base: base, em: em, space: space, broke: broke,
+      width: lines.reduce(function (a, l) { return Math.max(a, l.w); }, 0),
+      height: lines.reduce(function (a, l) { return a + l.h; }, 0)
+    };
+
+    // 어절(띄어쓰기 단위)로 줄을 나누고, 한 어절이 폭보다 길 때만 글자 단위로 자른다(broke = true)
+    function wrapParagraph(para) {
+    var words = [], cut = false;
+    toWords(parseRuns(para)).forEach(function (w) {
       if (wordW(w) <= maxW) { words.push(w); return; }
+      cut = true;
       // 한 단어가 너무 길면 글자 단위로 잘라 붙인다
       var chunk = { segs: [], glue: w.glue }, cw = 0;
       w.segs.forEach(function (s) {
@@ -62,36 +83,35 @@ SC.canvas = (function () {
       });
       if (chunk.segs.length) words.push(chunk);
     });
-    var space = m(' ', false), lines = [], line = { words: [], w: 0 };
+    var out = [], line = { words: [], w: 0 };
     words.forEach(function (w) {
       var ww = wordW(w), add = (line.words.length && !w.glue ? space : 0) + ww;
-      if (line.words.length && line.w + add > maxW) { lines.push(line); line = { words: [w], w: ww }; }
+      if (line.words.length && line.w + add > maxW) { out.push(line); line = { words: [w], w: ww }; }
       else { line.words.push(w); line.w += add; }
     });
-    if (line.words.length) lines.push(line);
-    lines.forEach(function (l) {
-      var big = l.words.some(function (w) { return w.segs.some(function (s) { return s.em; }); });
-      l.size = big ? fs * EM_SCALE : fs;
-      l.h = l.size * 1.18;
-    });
-    return {
-      lines: lines, base: base, em: em, space: space,
-      width: lines.reduce(function (a, l) { return Math.max(a, l.w); }, 0),
-      height: lines.reduce(function (a, l) { return a + l.h; }, 0)
-    };
+    if (line.words.length) out.push(line);
+    return { lines: out, broke: cut };
+    }
   }
 
-  function drawTextBlock(ctx, W, H, t, st) {
+  function drawTextBlock(ctx, W, H, t, st, reserveBottom) {
+    reserveBottom = reserveBottom || 0;
     var str = (t.text || '').trim();
     if (!str) return null;
     // 크기는 짧은 변 기준: 피드·스토리·썸네일 어디서나 같은 비중으로 보인다
-    var fs = Math.max(8, Math.min(W, H) * st.size / 100);
-    var L = layoutText(ctx, str, fs, st.font, W * 0.9);
+    var baseFs = Math.max(8, Math.min(W, H) * st.size / 100), fs = baseFs, L;
+    // 긴 문구 자동 맞춤: 어절이 잘리거나 문구가 화면 높이의 1/3을 넘으면 글자를 조금씩 줄인다(최소 45%)
+    var fit = st.fit !== false, maxH = H * 0.34;
+    for (var k = 0; k < 14; k++) {
+      L = layoutText(ctx, str, fs, st.font, W * 0.9);
+      if (!fit || (!L.broke && L.height <= maxH) || fs <= baseFs * 0.45) break;
+      fs = Math.max(baseFs * 0.45, fs * 0.92);
+    }
     if (!L.lines.length) return null;
     var eff = EFFECTS.indexOf(st.effect) >= 0 ? st.effect : 'basic';
     var pad = fs * 0.15;
     var cx = clamp(t.x * W, L.width / 2 + pad, W - L.width / 2 - pad);
-    var cy = clamp(t.y * H, L.height / 2 + pad, H - L.height / 2 - pad);
+    var cy = clamp(t.y * H, L.height / 2 + pad, H - L.height / 2 - pad - reserveBottom);
     var accent = accentFor(st.color);
     var fill = st.color, strokeColor = st.color === '#111111' ? '#FFFFFF' : '#111111';
     var strokeOn = st.stroke, lw = fs * 0.16, grad = null;
@@ -115,7 +135,7 @@ SC.canvas = (function () {
     L.lines.forEach(function (line) {
       var baseY = top + line.h / 2 + line.size * 0.36;
       var x = -line.w / 2;
-      if (eff === 'marker') {
+      if (eff === 'marker' && line.w > 0) {
         ctx.fillStyle = st.color === '#111111' ? '#FFD866' : st.color;
         ctx.globalAlpha = 0.92;
         ctx.fillRect(x - pad * 1.5, top + line.h * 0.16, line.w + pad * 3, line.h * 0.74);
@@ -148,7 +168,7 @@ SC.canvas = (function () {
     });
     ctx.restore();
     var extra = eff === 'tilt' ? L.width * 0.05 : 0;
-    return { x: cx - L.width / 2 - pad, y: cy - L.height / 2 - pad - extra, w: L.width + pad * 2, h: L.height + pad * 2 + extra * 2 };
+    return { x: cx - L.width / 2 - pad, y: cy - L.height / 2 - pad - extra, w: L.width + pad * 2, h: L.height + pad * 2 + extra * 2, scale: fs / baseFs, lines: L.lines.length };
   }
 
   /* ---------- 말풍선 ---------- */
@@ -312,6 +332,100 @@ SC.canvas = (function () {
     return { x: s.x * W - r, y: s.y * H - r, w: r * 2, h: r * 2 };
   }
 
+  /* ---------- 필름 사진 효과 ---------- */
+  // 미리보기와 저장 파일이 똑같이 나오도록, 입자 무늬는 고정된 씨앗으로 한 번만 만들어 둔다
+  var grainTile = null;
+  function getGrain() {
+    if (grainTile) return grainTile;
+    var c = document.createElement('canvas');
+    c.width = c.height = 256;
+    var x = c.getContext('2d'), img = x.createImageData(256, 256), s = 20261206;
+    for (var i = 0; i < img.data.length; i += 4) {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      var v = 64 + ((s >>> 24) >> 1); // 64~191: 가운데 회색 근처의 잔잔한 잡음
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    grainTile = c;
+    return c;
+  }
+  function filmDate() {
+    var d = new Date();
+    function p(n) { return String(n).padStart(2, '0'); }
+    return "'" + String(d.getFullYear()).slice(2) + ' ' + p(d.getMonth() + 1) + ' ' + p(d.getDate());
+  }
+  // 사진 위에만 입히는 필름 색감·빛샘·비네팅·입자 (문구·스티커·말풍선은 그 위에 선명하게)
+  function drawFilm(ctx, W, H, f) {
+    // 화질: 지금까지 그린 사진을 작게 줄였다가 다시 키워 일회용 카메라처럼 흐릿하게 (확대·축소된 캔버스에서도 맞게 실제 픽셀 기준)
+    var q = f.quality === 'soft' ? 0.35 : f.quality === 'normal' ? 0.7 : 1;
+    if (q < 1) {
+      var cw = ctx.canvas.width, ch = ctx.canvas.height, tmp = document.createElement('canvas');
+      tmp.width = Math.max(1, Math.round(cw * q)); tmp.height = Math.max(1, Math.round(ch * q));
+      var tx = tmp.getContext('2d');
+      tx.imageSmoothingQuality = 'high';
+      tx.drawImage(ctx.canvas, 0, 0, tmp.width, tmp.height);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(tmp, 0, 0, cw, ch);
+      ctx.restore();
+    }
+    ctx.save();
+    if (f.tone === 'mono') {
+      ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(255,236,210,0.3)'; ctx.fillRect(0, 0, W, H);
+    } else if (f.tone === 'warm') {
+      ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(255,160,70,0.38)'; ctx.fillRect(0, 0, W, H);
+    } else if (f.tone === 'cool') {
+      ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(60,170,165,0.34)'; ctx.fillRect(0, 0, W, H);
+    } else if (f.tone === 'tungsten') { // 밤거리 영화 필름: 푸른 그림자
+      ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(40,100,200,0.42)'; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'color-dodge'; ctx.fillStyle = 'rgba(40,10,0,0.25)'; ctx.fillRect(0, 0, W, H);
+    } else if (f.tone === 'faded') { // 오래된 앨범: 누렇게 바램
+      ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(235,200,110,0.5)'; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(80,66,40,0.32)'; ctx.fillRect(0, 0, W, H);
+    }
+    if (f.tone !== 'none') { // 바랜 느낌: 어두운 곳을 살짝 들어 올림
+      ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(46,34,40,0.22)'; ctx.fillRect(0, 0, W, H);
+    }
+    if (f.flash) { // 일회용 카메라 플래시: 가운데가 하얗게 번쩍, 가장자리는 어둡게
+      var fl = ctx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.55);
+      fl.addColorStop(0, 'rgba(255,255,255,0.38)'); fl.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = fl; ctx.fillRect(0, 0, W, H);
+    }
+    if (f.leak && f.tone !== 'mono') {
+      var g = ctx.createRadialGradient(W * 0.96, H * 0.04, 0, W * 0.96, H * 0.04, Math.max(W, H) * 0.7);
+      g.addColorStop(0, 'rgba(255,118,46,0.6)'); g.addColorStop(0.5, 'rgba(255,80,40,0.18)'); g.addColorStop(1, 'rgba(255,80,40,0)');
+      ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    if (f.vignette) {
+      var v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.38, W / 2, H / 2, Math.hypot(W, H) / 2);
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.5)');
+      ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+    }
+    if (f.grain > 0) {
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = Math.min(1, f.grain / 100) * 0.55;
+      ctx.fillStyle = ctx.createPattern(getGrain(), 'repeat');
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  }
+  // 필름 카메라처럼 사진 귀퉁이에 찍히는 주황색 날짜
+  function drawStamp(ctx, W, H, f) {
+    var s = Math.max(12, Math.min(W, H) * 0.042), m = Math.min(W, H) * 0.05, txt = (f.date || '').trim() || filmDate();
+    ctx.save();
+    ctx.font = '700 ' + Math.round(s) + 'px Consolas, "Courier New", ui-monospace, monospace';
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = f.stampPos === 'left' ? 'left' : 'right';
+    var x = f.stampPos === 'left' ? m : W - m, y = H - m;
+    ctx.shadowColor = 'rgba(255,100,20,0.95)'; ctx.shadowBlur = s * 0.45;
+    ctx.fillStyle = '#FF7A2E'; ctx.fillText(txt, x, y);
+    ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,214,170,0.92)'; ctx.fillText(txt, x, y);
+    ctx.restore();
+  }
+
   /* ---------- 장면 ---------- */
   function imageRect(scene, W, H) {
     var b = scene.bitmap;
@@ -347,9 +461,14 @@ SC.canvas = (function () {
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(scene.bitmap, img.dx, img.dy, img.dw, img.dh);
     }
+    var film = scene.film && scene.film.on ? scene.film : null;
+    if (film && scene.bitmap) drawFilm(ctx, W, H, film);
     (scene.stickers || []).forEach(function (s) { boxes.stickers[s.id] = drawSticker(ctx, W, H, s); });
-    (scene.texts || []).forEach(function (t) { boxes.texts[t.id] = drawTextBlock(ctx, W, H, t, scene.style); });
+    // 날짜 도장을 찍으면 문구가 도장 자리(아래 가장자리)를 비켜 가도록 아래 여백을 둔다
+    var reserve = film && film.stamp ? Math.min(W, H) * 0.075 : 0;
+    (scene.texts || []).forEach(function (t) { boxes.texts[t.id] = drawTextBlock(ctx, W, H, t, scene.style, reserve); });
     (scene.bubbles || []).forEach(function (b) { boxes.bubbles[b.id] = drawBubble(ctx, W, H, b); });
+    if (film && film.stamp) drawStamp(ctx, W, H, film);
 
     // 가리기: 항상 맨 위, 완전히 불투명한 단색
     ctx.globalAlpha = 1;
@@ -395,10 +514,35 @@ SC.canvas = (function () {
     });
   }
 
+  // 저장한 파일을 다시 열어, 같은 장면을 같은 크기로 그린 미리보기와 픽셀 단위로 비교한다
+  async function compareWithFile(scene, blob) {
+    var wh = size(scene.ratio), W = wh[0], H = wh[1];
+    await preload(scene);
+    var exp = document.createElement('canvas');
+    exp.width = W; exp.height = H;
+    var ex = exp.getContext('2d', { willReadFrequently: true });
+    render(ex, W, H, scene, {});
+    var bmp = await createImageBitmap(blob);
+    var got = document.createElement('canvas');
+    got.width = bmp.width; got.height = bmp.height;
+    var gx = got.getContext('2d', { willReadFrequently: true });
+    gx.drawImage(bmp, 0, 0);
+    var sameSize = bmp.width === W && bmp.height === H, diff = 0, sum = 0, n = W * H;
+    if (sameSize) {
+      var a = ex.getImageData(0, 0, W, H).data, b = gx.getImageData(0, 0, W, H).data;
+      for (var i = 0; i < a.length; i += 4) {
+        var d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+        if (d) diff++;
+        sum += d / 3;
+      }
+    }
+    return { expectedW: W, expectedH: H, w: bmp.width, h: bmp.height, sameSize: sameSize, diffPixels: sameSize ? diff : n, mean: sameSize ? sum / n : 255, expected: exp, saved: got };
+  }
+
   return {
     RATIOS: RATIOS, REDACT: REDACT, EFFECTS: EFFECTS, BUBBLES: BUBBLES,
-    size: size, imageRect: imageRect, redactRect: redactRect, render: render, exportBlob: exportBlob,
-    parseRuns: parseRuns, preload: preload, getImage: getImage,
+    size: size, imageRect: imageRect, redactRect: redactRect, render: render, exportBlob: exportBlob, compareWithFile: compareWithFile,
+    parseRuns: parseRuns, preload: preload, getImage: getImage, filmDate: filmDate,
     onImageReady: function (fn) { onImageReady = fn; }
   };
 })();
