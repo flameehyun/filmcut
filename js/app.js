@@ -3,7 +3,16 @@
 (function () {
   'use strict';
   var I = SC.i18n, ST = SC.storage, CV = SC.canvas, EX = SC.exif, TP = SC.template, FL = SC.files;
-  var EMOJIS = ['😂', '🥹', '😴', '🤯', '😎', '🥲', '😡', '🙄', '👍', '🔥', '💯', '✨', '💦', '☕', '🎉', '❤️'];
+  // 한 줄(8칸)씩 묶음: 표정 · 하트 2줄 · 동물 2줄 · 바다와 자연 · 책갈피와 문구 · 기타
+  var EMOJIS = [
+    '😂', '🥹', '😴', '🤯', '😎', '🥲', '😡', '🙄',
+    '❤️', '🧡', '💛', '💚', '💙', '💜', '🤎', '🖤',
+    '🤍', '💕', '💞', '💓', '💗', '💖', '💘', '💝',
+    '🐶', '🐱', '🐰', '🐻', '🐼', '🦊', '🐹', '🐨',
+    '🐥', '🐧', '🐬', '🐳', '🦭', '🐢', '🦋', '🐟',
+    '🌊', '🐚', '🌴', '☀️', '🌙', '⭐', '🌸', '🍀',
+    '🔖', '📑', '📚', '📖', '✏️', '📌', '🎞️', '📷',
+    '👍', '🔥', '💯', '✨', '💦', '☕', '🎉', '🎈'];
   function $(s) { return document.querySelector(s); }
   function $$(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
   function clamp(v, a, b) { return Math.min(Math.max(v, a), b); }
@@ -79,7 +88,9 @@
     I.apply(document);
     syncCutMode();
     albumLast = ''; if (typeof scene !== 'undefined' && scene) renderAlbum();
-    $$('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === l)); });
+    // 지금 언어는 버튼에, 나머지 세 언어만 펼침 목록에
+    $('#langCur').textContent = LANG_SHORT[l] || l.toUpperCase();
+    $$('[data-lang]').forEach(function (b) { b.hidden = b.dataset.lang === l; });
     if (persist) { settings.lang = l; saveSettings(); }
     refresh();
   }
@@ -93,7 +104,26 @@
     btn.textContent = I.t(isDark() ? 'theme.toLight' : 'theme.toDark');
     btn.setAttribute('aria-pressed', String(isDark()));
   }
-  $$('[data-lang]').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.lang, true); }); });
+  var LANG_SHORT = { ko: 'KO', en: 'EN', zh: '中文', ja: '日本語' };
+  var langBtn = $('#langBtn'), langMenu = $('#langMenu');
+  function langOpen(open, focusBtn) {
+    langMenu.hidden = !open;
+    langBtn.setAttribute('aria-expanded', String(open));
+    if (open) { var first = langMenu.querySelector('button:not([hidden])'); if (first) first.focus(); }
+    else if (focusBtn) langBtn.focus();
+  }
+  langBtn.addEventListener('click', function () { langOpen(langMenu.hidden); });
+  $$('[data-lang]').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.lang, true); langOpen(false, true); }); });
+  document.addEventListener('click', function (e) { if (!langMenu.hidden && !e.target.closest('.langpick')) langOpen(false); });
+  $('.langpick').addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !langMenu.hidden) { e.preventDefault(); langOpen(false, true); return; }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !langMenu.hidden) {
+      var items = $$('#langMenu button:not([hidden])'), i = items.indexOf(document.activeElement);
+      e.preventDefault();
+      items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+    }
+  });
+  $('.langpick').addEventListener('focusout', function (e) { if (!langMenu.hidden && !e.currentTarget.contains(e.relatedTarget)) langOpen(false); });
   $('#themeBtn').addEventListener('click', function () {
     var next = isDark() ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);

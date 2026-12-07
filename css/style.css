@@ -64,9 +64,15 @@ main { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding-block: 1
 .steps li.is-done { color: var(--ok); }
 .steps li.is-done::after { content: " ✓"; }
 .right { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
-.seg button { border: 0; background: transparent; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; color: var(--muted); }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 700; }
+/* 언어: 지금 언어만 보이고, 누르면 나머지 세 언어가 아래로 펼쳐짐 */
+.langpick { position: relative; }
+.langbtn { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 999px; padding: 5px 10px 5px 12px; font-size: 12.5px; font-weight: 700; }
+.langbtn svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.langbtn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.langmenu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; display: grid; gap: 2px; min-width: 112px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.langmenu[hidden], .langmenu button[hidden] { display: none; }
+.langmenu button { border: 0; background: transparent; border-radius: 10px; padding: 7px 12px; font-size: 13px; text-align: center; color: var(--ink); }
+.langmenu button:hover, .langmenu button:focus-visible { background: var(--panel-2); }
 .themebtn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; }
 
 /* ---------- 공통 부품 ---------- */
