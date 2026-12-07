@@ -78,6 +78,7 @@
     document.title = I.t('app.name');
     I.apply(document);
     syncCutMode();
+    albumLast = ''; if (typeof scene !== 'undefined' && scene) renderAlbum();
     $$('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === l)); });
     if (persist) { settings.lang = l; saveSettings(); }
     refresh();
@@ -238,6 +239,7 @@
     if (pv.width !== wh[0] || pv.height !== wh[1]) { pv.width = wh[0]; pv.height = wh[1]; }
     layout = CV.render(pctx, wh[0], wh[1], scene, { ui: true, sel: sel, activeText: drag && drag.kind === 'text' ? drag.t.id : null, placeholder: '#DCD7E8' });
     $('#emptyHint').hidden = !!scene.bitmap;
+    renderAlbum();
     // 자동 맞춤으로 글자를 줄였으면 얼마나 줄였는지 알려 준다
     var parts = [];
     [['top', 'text.top'], ['bottom', 'text.bottom']].forEach(function (p) {
@@ -1125,6 +1127,25 @@
     detail.appendChild(el('span', 'dymo', 'GPS ' + EX.formatGps(m.gps)));
     detail.appendChild(document.createTextNode(' ' + I.t('meta.gpsSub')));
   }
+  // 앨범 한 면: 번호는 필름 카운터처럼 저장할 때마다 한 칸씩, 날짜는 오늘(필름 도장을 켜면 도장 날짜), 제목은 쓴 문구
+  var frameNo = 1, albumLast = '';
+  var DATE_LOCALE = { ko: 'ko-KR', en: 'en-US', zh: 'zh-CN', ja: 'ja-JP' };
+  function renderAlbum() {
+    var lang = I.get(), d = new Date();
+    if (scene.film && scene.film.on && scene.film.stamp && /^\d{4}-\d{2}-\d{2}$/.test(scene.film.date || '')) d = new Date(scene.film.date + 'T12:00:00');
+    var date = '';
+    try { date = new Intl.DateTimeFormat(DATE_LOCALE[lang] || 'ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }).format(d); } catch (e) { date = d.toISOString().slice(0, 10); }
+    var raw = '';
+    scene.texts.forEach(function (t) { if (!raw && t.text && t.text.trim()) raw = t.text; });
+    var title = raw.replace(/\*/g, '').split('\n')[0].trim() || I.t('album.untitled');
+    var no = 'No. ' + (frameNo < 10 ? '0' : '') + frameNo;
+    var key = no + '|' + date + '|' + title;
+    if (key === albumLast) return;
+    albumLast = key;
+    $('#albumNo').textContent = no;
+    $('#albumDate').textContent = date;
+    $('#albumTitle').textContent = title;
+  }
   function refreshCaption() {
     $('#caption').textContent = photo.name ? I.t('caption', { name: photo.name, ratio: scene.ratio }) : '';
   }
@@ -1274,6 +1295,7 @@
       }
       lastReports = reports;
       renderMatch(reports);
+      frameNo = frameNo >= 99 ? 1 : frameNo + 1; // 한 컷 찍었으니 다음 칸으로
       $('#doneRights').textContent = I.t('rights.label') + ': ' + rightsSummary().text;
       var card = $('#doneCard');
       card.hidden = false;

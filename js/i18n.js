@@ -151,7 +151,7 @@ SC.i18n = (function () {
 
       'meta.gps': '이 사진엔 촬영 위치가 들어 있어요',
       'meta.gpsSub': '저장할 때 자동으로 빠져요',
-      'caption': '{name} · {ratio}',
+      'caption': '{name} · {ratio}', 'album.untitled': '제목 없는 한 컷',
 
       'check.title': '이대로 저장할까요?',
       'check.auto': '사진 속 촬영 위치 같은 숨은 정보는 저장할 때 자동으로 빠져요.',
@@ -341,7 +341,7 @@ SC.i18n = (function () {
 
       'meta.gps': 'This photo contains the place it was taken',
       'meta.gpsSub': 'It is removed automatically when you save',
-      'caption': '{name} · {ratio}',
+      'caption': '{name} · {ratio}', 'album.untitled': 'Untitled frame',
 
       'check.title': 'Save it like this?',
       'check.auto': 'Hidden data such as the photo location is removed automatically when you save.',

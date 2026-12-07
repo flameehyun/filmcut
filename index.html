@@ -54,13 +54,24 @@
           <span class="hint" data-i18n="load.hint">PNG · JPEG · 최대 40MB · 끌어다 놓기, Ctrl+V도 돼요</span>
         </div>
         <p class="loadmsg" id="loadMsg" role="alert" hidden></p>
-        <figure class="film">
-          <div class="film-photo">
-            <canvas id="preview" width="1080" height="1080" tabindex="0" data-i18n-attr="aria-label:edit.canvasLabel"></canvas>
-            <span class="emptyhint" id="emptyHint" data-i18n="load.empty">사진을 불러오면 여기에 미리보기가 떠요. 문구는 지금 바로 써 볼 수 있어요.</span>
+        <div class="album">
+          <div class="album-head">
+            <span class="album-no" id="albumNo">No. 01</span>
+            <span class="album-date" id="albumDate"></span>
+            <span class="album-dot" aria-hidden="true"></span>
           </div>
-          <figcaption id="caption"></figcaption>
-        </figure>
+          <figure class="film">
+            <div class="film-photo">
+              <canvas id="preview" width="1080" height="1080" tabindex="0" data-i18n-attr="aria-label:edit.canvasLabel"></canvas>
+              <span class="emptyhint" id="emptyHint" data-i18n="load.empty">사진을 불러오면 여기에 미리보기가 떠요. 문구는 지금 바로 써 볼 수 있어요.</span>
+              <span class="pc tl" aria-hidden="true"></span><span class="pc tr" aria-hidden="true"></span><span class="pc bl" aria-hidden="true"></span><span class="pc br" aria-hidden="true"></span>
+            </div>
+            <figcaption class="album-foot">
+              <span class="album-title" id="albumTitle"></span>
+              <span class="album-meta" id="caption"></span>
+            </figcaption>
+          </figure>
+        </div>
         <div class="shutter-row">
           <button type="button" class="shutter" id="toCheckBtn"><span class="shutter-dot" aria-hidden="true"></span><span data-i18n="edit.toCheck">저장하러 가기</span></button>
         </div>
