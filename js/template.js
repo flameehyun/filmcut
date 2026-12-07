@@ -37,7 +37,7 @@ SC.template = (function () {
   function cleanBubble(b) {
     if (!b || typeof b !== 'object') return null;
     return {
-      id: uid('b'), kind: oneOf(b.kind, ['talk', 'think', 'shout'], 'talk'), text: str(b.text, 60),
+      id: uid('b'), kind: oneOf(b.kind === 'think' ? 'talk' : b.kind, ['talk', 'dark', 'shout', 'memo'], 'talk'), text: str(b.text, 60),
       x: num(b.x, 0, 1, 0.5), y: num(b.y, 0, 1, 0.3), tx: num(b.tx, 0, 1, 0.4), ty: num(b.ty, 0, 1, 0.55), size: num(b.size, 3, 10, 5)
     };
   }

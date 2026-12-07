@@ -284,7 +284,7 @@
 
   function hitTest(p) {
     var bx = layout.boxes;
-    if (sel.type === 'bubble' && bx.bubbles[sel.id]) {
+    if (sel.type === 'bubble' && bx.bubbles[sel.id] && bx.bubbles[sel.id].tail) {
       var tb = bx.bubbles[sel.id];
       if (Math.hypot(p.x - tb.tail.x, p.y - tb.tail.y) <= tb.handle * 1.6) return { type: 'tail', id: sel.id };
     }

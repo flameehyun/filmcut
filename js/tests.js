@@ -517,7 +517,7 @@
     for (var i = 0; i < d.length; i += 4) if (d[i] !== 17 || d[i + 1] !== 17) return '가림 위로 다른 색';
     return true;
   });
-  await test('R05', '자막 효과 5종·말풍선 3종이 오류 없이 그려진다', async function () {
+  await test('R05', '자막 효과 6종·말풍선 4종이 오류 없이 그려진다', async function () {
     for (var e of SC.canvas.EFFECTS) for (var k of SC.canvas.BUBBLES) {
       var s = { bitmap: A.scene.bitmap, ratio: '4:5', pan: { x: 0.5, y: 0.5 }, style: { font: 'gothic', size: 10, color: '#FFFFFF', stroke: true, effect: e },
         texts: [{ id: 'top', text: '월요일 *아침*\n둘째 줄', x: 0.5, y: 0.1 }, { id: 'bottom', text: '', x: 0.5, y: 0.9 }], stickers: [],

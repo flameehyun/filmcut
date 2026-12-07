@@ -89,7 +89,7 @@ SC.i18n = (function () {
       'cmp.empty': '비교할 문구를 한 줄 이상 적어 주세요.',
       'cmp.picked': '문구를 골랐어요',
 
-      'bubble.add': '말풍선 붙이기', 'bubble.talk': '대화', 'bubble.think': '생각', 'bubble.shout': '외침',
+      'bubble.add': '말풍선 붙이기', 'bubble.talk': '대화', 'bubble.dark': '어두운 대화', 'bubble.memo': '쪽지', 'bubble.shout': '외침',
       'bubble.text': '대사', 'bubble.size': '글자 크기', 'bubble.kind': '모양', 'bubble.delete': '이 말풍선 지우기',
       'bubble.default': '여기에 대사',
       'bubble.item': '말풍선 {n}',
@@ -279,7 +279,7 @@ SC.i18n = (function () {
       'cmp.empty': 'Write at least one caption to compare.',
       'cmp.picked': 'Caption chosen',
 
-      'bubble.add': 'Add a speech bubble', 'bubble.talk': 'Talk', 'bubble.think': 'Think', 'bubble.shout': 'Shout',
+      'bubble.add': 'Add a speech bubble', 'bubble.talk': 'Talk', 'bubble.dark': 'Dark talk', 'bubble.memo': 'Note', 'bubble.shout': 'Shout',
       'bubble.text': 'Line', 'bubble.size': 'Text size', 'bubble.kind': 'Shape', 'bubble.delete': 'Remove this bubble',
       'bubble.default': 'Your line here',
       'bubble.item': 'Bubble {n}',

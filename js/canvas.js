@@ -16,7 +16,7 @@ SC.canvas = (function () {
   var EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
   var BUBBLE_FAMILY = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
   var EFFECTS = ['subtitle', 'memo', 'label', 'outline', 'typewriter', 'basic'];
-  var BUBBLES = ['talk', 'think', 'shout'];
+  var BUBBLES = ['talk', 'dark', 'shout', 'memo'];
   var REDACT = '#111111';
   var EM_SCALE = 1.4;
 
@@ -232,77 +232,76 @@ SC.canvas = (function () {
     p.arcTo(x, y, x + w, y, r);
     p.closePath();
   }
+  // 말풍선 모양마다 색·글꼴·모서리 (외곽선 없이 면으로만)
+  var BUBBLE_LOOK = {
+    talk:  { fill: 'rgba(255,255,255,0.94)', ink: '#1D1D22', weight: '600', family: BUBBLE_FAMILY, radius: 1.1, padX: 1.8, padY: 1.3, tail: 'soft' },
+    dark:  { fill: 'rgba(22,22,26,0.88)', ink: '#F2EFEA', weight: '600', family: BUBBLE_FAMILY, radius: 1.1, padX: 1.8, padY: 1.3, tail: 'soft' },
+    shout: { fill: '#FF8A3D', ink: '#1A0E05', weight: '800', family: BUBBLE_FAMILY, radius: 0.35, padX: 1.6, padY: 1.1, tail: 'sharp', scale: 1.12 },
+    memo:  { fill: '#F6F1E6', ink: '#4A3C2E', weight: '400', family: 'Batang, AppleMyungjo, "Noto Serif KR", serif', radius: 0.12, padX: 2.2, padY: 1.8, tail: null, tilt: -2.5 }
+  };
+  function bubbleKind(k) { return k === 'think' ? 'talk' : (BUBBLES.indexOf(k) >= 0 ? k : 'talk'); } // 예전 '생각' 말풍선은 대화로
   function bubbleLayout(ctx, W, H, b) {
-    var fs = Math.max(8, Math.min(W, H) * clamp(b.size || 5, 3, 10) / 100);
-    ctx.font = '700 ' + Math.round(fs) + 'px ' + BUBBLE_FAMILY;
+    var look = BUBBLE_LOOK[bubbleKind(b.kind)];
+    var fs = Math.max(8, Math.min(W, H) * clamp(b.size || 5, 3, 10) / 100) * (look.scale || 1);
+    ctx.font = look.weight + ' ' + Math.round(fs) + 'px ' + look.family;
     var lines = wrapPlain(ctx, (b.text || '').trim() || ' ', W * 0.42);
     var tw = Math.max(fs * 1.6, lines.reduce(function (a, l) { return Math.max(a, ctx.measureText(l).width); }, 0));
-    var lh = fs * 1.25, th = lines.length * lh;
-    var bw = tw + fs * 1.8, bh = th + fs * 1.3;
+    var lh = fs * 1.3, th = lines.length * lh;
+    var bw = tw + fs * look.padX, bh = th + fs * look.padY;
     var cx = clamp(b.x * W, bw / 2 + 6, W - bw / 2 - 6), cy = clamp(b.y * H, bh / 2 + 6, H - bh / 2 - 6);
-    return { fs: fs, lines: lines, lh: lh, th: th, bw: bw, bh: bh, cx: cx, cy: cy, tx: b.tx * W, ty: b.ty * H };
+    return { look: look, fs: fs, lines: lines, lh: lh, th: th, bw: bw, bh: bh, cx: cx, cy: cy, tx: b.tx * W, ty: b.ty * H };
   }
   function drawBubble(ctx, W, H, b) {
-    var L = bubbleLayout(ctx, W, H, b);
-    var lw = Math.max(3, L.fs * 0.12);
+    var L = bubbleLayout(ctx, W, H, b), look = L.look;
     var cx = L.cx, cy = L.cy, bw = L.bw, bh = L.bh;
-    var kind = BUBBLES.indexOf(b.kind) >= 0 ? b.kind : 'talk';
     var dx = L.tx - cx, dy = L.ty - cy, dist = Math.hypot(dx, dy) || 1, ux = dx / dist, uy = dy / dist, px = -uy, py = ux;
-    var a = bw / 2 * (kind === 'talk' ? 1 : 1.12), bb = bh / 2 * (kind === 'talk' ? 1 : 1.2);
+    var a = bw / 2, bb = bh / 2;
     var edge = 1 / Math.sqrt((ux / a) * (ux / a) + (uy / bb) * (uy / bb)); // 몸통 가장자리까지 거리(타원 근사)
-    var hasTail = dist > edge * 1.05;
-    var body = new Path2D(), tail = new Path2D(), dots = [];
-
-    if (kind === 'talk') roundRectPath(body, cx - bw / 2, cy - bh / 2, bw, bh, Math.min(bh / 2, L.fs * 1.4));
-    else if (kind === 'think') body.ellipse(cx, cy, a, bb, 0, 0, Math.PI * 2);
-    else {
-      var n = 16;
-      for (var i = 0; i < n * 2; i++) {
-        var ang = i * Math.PI / n, r = (i % 2 ? 1.0 : 1.22) * (1 + 0.06 * Math.sin(i * 12.9898));
-        var x = cx + Math.cos(ang) * a * r, y = cy + Math.sin(ang) * bb * r;
-        if (i === 0) body.moveTo(x, y); else body.lineTo(x, y);
-      }
-      body.closePath();
-    }
+    var hasTail = !!look.tail && dist > edge * 1.05;
+    // 몸통과 꼬리를 한 경로에 담아 한 번에 칠한다 → 반투명이어도 겹친 곳이 진해지지 않음
+    var shape = new Path2D();
+    roundRectPath(shape, cx - bw / 2, cy - bh / 2, bw, bh, look.radius * L.fs);
     if (hasTail) {
-      if (kind === 'think') {
-        var ex = cx + ux * edge, ey = cy + uy * edge;
-        [[0.3, 0.42], [0.65, 0.3], [1, 0.2]].forEach(function (d) {
-          dots.push({ x: ex + (L.tx - ex) * d[0], y: ey + (L.ty - ey) * d[0], r: L.fs * d[1] });
-        });
+      var inset = edge * 0.55, hw = Math.min(bw, bh) * (look.tail === 'soft' ? 0.2 : 0.17);
+      var bx = cx + ux * inset, by = cy + uy * inset;
+      // 꼬리를 몸통과 같은 방향(시계 방향)으로 그려야 겹친 곳이 구멍으로 빠지지 않는다
+      if ((L.tx - (bx + px * hw)) * (-2 * py * hw) - (L.ty - (by + py * hw)) * (-2 * px * hw) < 0) { px = -px; py = -py; }
+      var x1 = bx + px * hw, y1 = by + py * hw, x2 = bx - px * hw, y2 = by - py * hw;
+      var tail = new Path2D();
+      tail.moveTo(x1, y1);
+      if (look.tail === 'soft') {
+        // 메신저 말풍선처럼 살짝 휘며 가늘어지는 꼬리
+        var mx = (bx + L.tx) / 2, my = (by + L.ty) / 2;
+        tail.quadraticCurveTo(mx + px * hw * 0.15, my + py * hw * 0.15, L.tx, L.ty);
+        tail.quadraticCurveTo(mx - px * hw * 0.55, my - py * hw * 0.55, x2, y2);
       } else {
-        var inset = edge * 0.6, hw = Math.min(bw, bh) * 0.16;
-        var bx = cx + ux * inset, by = cy + uy * inset;
-        tail.moveTo(bx + px * hw, by + py * hw);
         tail.lineTo(L.tx, L.ty);
-        tail.lineTo(bx - px * hw, by - py * hw);
-        tail.closePath();
+        tail.lineTo(x2, y2);
       }
+      tail.closePath();
+      shape.addPath(tail);
     }
-    // 테두리를 두 배 굵기로 먼저 긋고 흰색으로 채우면, 몸통과 꼬리가 이음매 없이 한 모양이 된다
     ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#111111';
-    ctx.lineWidth = lw * 2;
-    ctx.stroke(body);
-    if (hasTail && kind !== 'think') ctx.stroke(tail);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fill(body);
-    if (hasTail && kind !== 'think') ctx.fill(tail);
-    dots.forEach(function (d) {
-      var c = new Path2D();
-      c.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-      ctx.lineWidth = lw * 1.6;
-      ctx.stroke(c);
-      ctx.fill(c);
-    });
-    ctx.fillStyle = '#111111';
-    ctx.font = '700 ' + Math.round(L.fs) + 'px ' + BUBBLE_FAMILY;
+    if (look.tilt) { ctx.translate(cx, cy); ctx.rotate(look.tilt * Math.PI / 180); ctx.translate(-cx, -cy); }
+    ctx.fillStyle = look.fill;
+    ctx.fill(shape, 'nonzero');
+    if (look.tilt) {
+      // 쪽지: 위에 반투명 종이테이프 한 조각
+      ctx.fillStyle = 'rgba(232,96,28,0.32)';
+      var tw2 = Math.min(bw * 0.38, L.fs * 3.2), th2 = L.fs * 0.7;
+      ctx.translate(cx, cy - bh / 2);
+      ctx.rotate(4 * Math.PI / 180);
+      ctx.fillRect(-tw2 / 2, -th2 / 2, tw2, th2);
+      ctx.rotate(-4 * Math.PI / 180);
+      ctx.translate(-cx, -(cy - bh / 2));
+    }
+    ctx.fillStyle = look.ink;
+    ctx.font = look.weight + ' ' + Math.round(L.fs) + 'px ' + look.family;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     L.lines.forEach(function (ln, i) { ctx.fillText(ln, cx, cy - L.th / 2 + L.lh * (i + 0.5)); });
     ctx.restore();
-    return { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh, tail: { x: L.tx, y: L.ty }, handle: Math.max(14, L.fs * 0.6) };
+    return { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh, tail: look.tail ? { x: L.tx, y: L.ty } : null, handle: Math.max(14, L.fs * 0.6) };
   }
 
   /* ---------- 스티커 ---------- */
@@ -513,7 +512,7 @@ SC.canvas = (function () {
       if (opts.activeText) dashed(ctx, boxes.texts[opts.activeText], W);
       if (sel.type === 'sticker') dashed(ctx, boxes.stickers[sel.id], W, '#5CC2BC');
       if (sel.type === 'redact' && scene.redactions[sel.index]) dashed(ctx, redactRect(scene.redactions[sel.index], img), W, '#FFD866');
-      if (sel.type === 'bubble' && boxes.bubbles[sel.id]) {
+      if (sel.type === 'bubble' && boxes.bubbles[sel.id] && boxes.bubbles[sel.id].tail) {
         var bb = boxes.bubbles[sel.id];
         dashed(ctx, bb, W, '#FF9E80');
         ctx.save();
