@@ -7,8 +7,20 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>필름한컷</title>
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css">
+<meta name="description" content="사진에 문구를 얹어 한 컷을 완성하는 필름 편집기. 네컷·필름 스트립, 영화 자막, 내 사진 스티커, 4개 언어.">
+<!-- 링크 미리보기(카카오톡·디스코드·SNS) 썸네일 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="필름한컷">
+<meta property="og:title" content="필름한컷 — 사진에 문구를 얹어 한 컷을 완성하는 필름 편집기">
+<meta property="og:description" content="네컷·필름 스트립, 영화 자막, 내 사진에서 딴 스티커. 서버 없이 브라우저 안에서만 동작해요.">
+<meta property="og:url" content="https://flameehyun.github.io/filmcut/">
+<meta property="og:image" content="https://flameehyun.github.io/filmcut/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="필름한컷 로고와 이름, 아래에 바다·들꽃·강가 사진이 담긴 필름 스트립">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://flameehyun.github.io/filmcut/og-image.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="css/style.css">
 <script src="js/theme-init.js"></script>
 </head>
 <body>
@@ -20,11 +32,15 @@
           <mask id="markFilm"><rect width="32" height="32" fill="#fff"/><g fill="#000"><rect x="14" y="11" width="1.8" height="1.6" rx=".4"/><rect x="18" y="11" width="1.8" height="1.6" rx=".4"/><rect x="22" y="11" width="1.8" height="1.6" rx=".4"/><rect x="26" y="11" width="1.8" height="1.6" rx=".4"/><rect x="14" y="21.4" width="1.8" height="1.6" rx=".4"/><rect x="18" y="21.4" width="1.8" height="1.6" rx=".4"/><rect x="22" y="21.4" width="1.8" height="1.6" rx=".4"/><rect x="26" y="21.4" width="1.8" height="1.6" rx=".4"/><rect x="14" y="13.6" width="14.4" height="6.8" rx="1"/></g></mask>
           <mask id="markCan"><rect width="32" height="32" fill="#fff"/><rect x="3.4" y="13" width="7.2" height="8" rx="1" fill="#000"/></mask>
         </defs>
-        <path class="m-ink" d="M11 10h17a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H11z" mask="url(#markFilm)"/>
-        <circle class="m-acc" cx="25" cy="15.5" r="1.2"/>
-        <path class="m-acc" d="M14 20.4l4-3.4 3 2.3 2.4-1.7 5 2.8z"/>
-        <rect class="m-acc" x="2" y="7" width="10" height="20" rx="2.5" mask="url(#markCan)"/>
-        <rect class="m-ink" x="4.5" y="4.5" width="5" height="3" rx="1"/>
+        <!-- 브라우저 탭 아이콘(favicon.svg)과 같은 그림: 어두운 타일 위 필름 통 + 필름 한 컷 -->
+        <rect width="32" height="32" rx="7.5" fill="#24201C"/>
+        <g transform="translate(4 4.2) scale(.75)">
+          <path fill="#F3EBDD" d="M11 10h17a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H11z" mask="url(#markFilm)"/>
+          <circle fill="#FF8A3D" cx="25" cy="15.5" r="1.2"/>
+          <path fill="#FF8A3D" d="M14 20.4l4-3.4 3 2.3 2.4-1.7 5 2.8z"/>
+          <rect fill="#FF8A3D" x="2" y="7" width="10" height="20" rx="2.5" mask="url(#markCan)"/>
+          <rect fill="#F3EBDD" x="4.5" y="4.5" width="5" height="3" rx="1"/>
+        </g>
       </svg>
       <span data-i18n="app.name">필름한컷</span>
     </a>

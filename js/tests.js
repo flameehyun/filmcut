@@ -393,7 +393,7 @@
   });
 
   // 공개되는 파일 목록 (배포 사이트에 올라가는 것 전부)
-  var PUBLIC_IMAGES = SAMPLES.concat(['docs/samples/example-grid-4x5.jpg', 'docs/samples/example-strip-9x16.jpg', 'assets/sample-sea.jpg', 'assets/sample-daisy.jpg', 'assets/sample-river.jpg', 'favicon.svg']);
+  var PUBLIC_IMAGES = SAMPLES.concat(['docs/samples/example-grid-4x5.jpg', 'docs/samples/example-strip-9x16.jpg', 'assets/sample-sea.jpg', 'assets/sample-daisy.jpg', 'assets/sample-river.jpg', 'og-image.png', 'favicon.svg']);
   var PUBLIC_TEXT = ['index.html', 'tests.html', 'README.md', 'css/style.css', 'css/tests.css', 'js/app.js', 'js/canvas.js', 'js/exif.js', 'js/files.js', 'js/i18n.js',
     'js/storage.js', 'js/suggest.js', 'js/cutout.js', 'js/template.js', 'js/tests.js', 'js/test-ns.js', 'js/theme-init.js', 'docs/기획서.html', 'docs/검사표.md', 'favicon.svg'];
   async function fetchText(p) { var r = await fetch(encodeURI(p), { cache: 'no-store' }); return r.ok ? r.text() : null; }
