@@ -36,11 +36,14 @@ SC.storage = (function () {
   }
   DEFAULTS.film = cleanFilm(null);
 
+  // 글자색: 기본 5색 또는 사진에서 뽑은 색(#RRGGBB)
+  function isColor(v) { return ALLOWED.color.indexOf(v) >= 0 || (typeof v === 'string' && /^#[0-9A-F]{6}$/.test(v)); }
   function clean(raw) {
     var s = {};
     Object.keys(DEFAULTS).forEach(function (k) { s[k] = DEFAULTS[k]; });
     if (!raw || typeof raw !== 'object') return s;
     Object.keys(ALLOWED).forEach(function (k) { if (ALLOWED[k].indexOf(raw[k]) >= 0) s[k] = raw[k]; });
+    if (isColor(raw.color)) s.color = raw.color;
     if (typeof raw.size === 'number' && isFinite(raw.size) && raw.size >= 4 && raw.size <= 18) s.size = Math.round(raw.size);
     if (typeof raw.stroke === 'boolean') s.stroke = raw.stroke;
     if (typeof raw.fit === 'boolean') s.fit = raw.fit;
@@ -64,5 +67,5 @@ SC.storage = (function () {
   function saveList(key, list) {
     try { localStorage.setItem(key, JSON.stringify(list)); return true; } catch (e) { return false; }
   }
-  return { NS: NS, KEY: KEY, DEFAULTS: DEFAULTS, ALLOWED: ALLOWED, clean: clean, cleanFilm: cleanFilm, load: load, save: save, loadList: loadList, saveList: saveList };
+  return { NS: NS, KEY: KEY, DEFAULTS: DEFAULTS, ALLOWED: ALLOWED, isColor: isColor, clean: clean, cleanFilm: cleanFilm, load: load, save: save, loadList: loadList, saveList: saveList };
 })();

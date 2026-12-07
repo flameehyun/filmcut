@@ -55,6 +55,10 @@
           <button type="button" class="btn primary" id="pickBtn" data-i18n="load.pick">사진 불러오기</button>
           <button type="button" class="btn" id="sampleBtn" data-i18n="load.sample">예시 사진</button>
           <span class="hint" data-i18n="load.hint">PNG · JPEG · 최대 40MB · 끌어다 놓기, Ctrl+V도 돼요</span>
+          <span class="history">
+            <button type="button" class="iconbtn" id="undoBtn" disabled data-i18n-attr="aria-label:edit.undo;title:edit.undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
+            <button type="button" class="iconbtn" id="redoBtn" disabled data-i18n-attr="aria-label:edit.redo;title:edit.redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button>
+          </span>
         </div>
         <p class="loadmsg" id="loadMsg" role="alert" hidden></p>
         <div class="album">
@@ -170,6 +174,10 @@
                 <label class="swatch"><input type="radio" name="color" value="#A68CFF"><span class="dot lav"></span><span class="sr" data-i18n="color.lav">라벤더</span></label>
                 <label class="switch"><input type="checkbox" id="strokeChk"><span data-i18n="text.stroke">외곽선</span></label>
               </div>
+              <div class="palette" id="paletteBox" hidden>
+                <span class="palette-label" data-i18n="color.fromPhoto">사진에서 뽑은 색</span>
+                <div class="row swatches" id="paletteRow"></div>
+              </div>
             </fieldset>
             <div class="row">
               <span class="hint" data-i18n="text.hint">사진 위 글자를 끌어서 옮길 수 있어요.</span>
@@ -283,6 +291,18 @@
 
           <!-- 사이즈 -->
           <div class="pane" id="pane-size" role="tabpanel" aria-labelledby="tab-size" hidden>
+            <fieldset class="field">
+              <legend data-i18n="layout.title">컷 구성</legend>
+              <div class="presets layouts">
+                <label><input type="radio" name="layout" value="single"><span class="pc"><svg class="lo" viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="6" width="18" height="20" rx="2"/></svg><small data-i18n="layout.single">한 컷</small></span></label>
+                <label><input type="radio" name="layout" value="grid"><span class="pc"><svg class="lo" viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="5" width="9" height="10" rx="1.5"/><rect x="17" y="5" width="9" height="10" rx="1.5"/><rect x="6" y="17" width="9" height="10" rx="1.5"/><rect x="17" y="17" width="9" height="10" rx="1.5"/></svg><small data-i18n="layout.grid">네컷</small></span></label>
+                <label><input type="radio" name="layout" value="strip"><span class="pc"><svg class="lo" viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="3" width="14" height="26" rx="1.5"/><path class="lo-line" d="M12 9.5h8M12 16h8M12 22.5h8"/></svg><small data-i18n="layout.strip">필름 스트립</small></span></label>
+              </div>
+            </fieldset>
+            <div class="cellbox" id="cellBox" hidden>
+              <p class="hint" data-i18n="layout.hint">빈 칸을 누르면 그 칸에 사진을 넣어요. 첫 번째 칸은 ‘사진 불러오기’로 바꿔요.</p>
+              <ol class="cell-list" id="cellList"></ol>
+            </div>
             <fieldset class="field">
               <legend data-i18n="size.title">비율</legend>
               <div class="presets">

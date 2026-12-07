@@ -207,6 +207,25 @@ output { font: 700 11.5px var(--f-mono); color: var(--ink); }
 /* ---------- 가운데: 불러오기 · 필름 인화지 미리보기 · 셔터 ---------- */
 .loadbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; text-align: center; }
 .loadbar .hint { margin-left: 4px; }
+/* 되돌리기 · 다시 하기 */
+.history { display: inline-flex; gap: 4px; margin-left: 6px; }
+.iconbtn { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; color: var(--ink); padding: 0; }
+.iconbtn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.iconbtn:disabled { opacity: 0.35; cursor: default; }
+.iconbtn:not(:disabled):hover { border-color: var(--accent); color: var(--accent); }
+/* 컷 구성 */
+.presets.layouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.layouts .lo { width: 30px; height: 30px; margin: 0 auto 2px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.layouts .lo-line { stroke-width: 1.4; opacity: 0.7; }
+.cellbox { display: grid; gap: 8px; margin-bottom: 14px; }
+.cell-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cell-item { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px; padding: 7px 8px 7px 12px; border: 1px dashed var(--line); border-radius: 10px; font-size: 13px; }
+.cell-item.is-full { border-style: solid; background: var(--panel-2); }
+.cell-state { color: var(--muted); font-size: 12px; }
+.cell-item.is-full .cell-state { color: var(--accent); }
+/* 사진에서 뽑은 색 */
+.palette { display: grid; gap: 6px; margin-top: 10px; }
+.palette-label { font-size: 12px; color: var(--muted); }
 .loadmsg { margin: 0; max-width: 560px; padding: 9px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); font-size: 13px; font-weight: 600; text-align: center; }
 .loadmsg.ok { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
 

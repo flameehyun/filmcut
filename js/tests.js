@@ -393,7 +393,7 @@
   });
 
   // 공개되는 파일 목록 (배포 사이트에 올라가는 것 전부)
-  var PUBLIC_IMAGES = SAMPLES.concat(['assets/sample-sea.jpg', 'assets/sample-daisy.jpg', 'assets/sample-river.jpg', 'favicon.svg']);
+  var PUBLIC_IMAGES = SAMPLES.concat(['docs/samples/example-grid-4x5.jpg', 'docs/samples/example-strip-9x16.jpg', 'assets/sample-sea.jpg', 'assets/sample-daisy.jpg', 'assets/sample-river.jpg', 'favicon.svg']);
   var PUBLIC_TEXT = ['index.html', 'tests.html', 'README.md', 'css/style.css', 'css/tests.css', 'js/app.js', 'js/canvas.js', 'js/exif.js', 'js/files.js', 'js/i18n.js',
     'js/storage.js', 'js/suggest.js', 'js/cutout.js', 'js/template.js', 'js/tests.js', 'js/test-ns.js', 'js/theme-init.js', 'docs/기획서.html', 'docs/검사표.md', 'favicon.svg'];
   async function fetchText(p) { var r = await fetch(encodeURI(p), { cache: 'no-store' }); return r.ok ? r.text() : null; }
@@ -520,7 +520,7 @@
   await test('R05', '자막 효과 6종·말풍선 4종이 오류 없이 그려진다', async function () {
     for (var e of SC.canvas.EFFECTS) for (var k of SC.canvas.BUBBLES) {
       var s = { bitmap: A.scene.bitmap, ratio: '4:5', pan: { x: 0.5, y: 0.5 }, style: { font: 'gothic', size: 10, color: '#FFFFFF', stroke: true, effect: e },
-        texts: [{ id: 'top', text: '월요일 *아침*\n둘째 줄', x: 0.5, y: 0.1 }, { id: 'bottom', text: '', x: 0.5, y: 0.9 }], stickers: [],
+        texts: [{ id: 'top', text: '그날의 *바다*\n둘째 줄', x: 0.5, y: 0.1 }, { id: 'bottom', text: '', x: 0.5, y: 0.9 }], stickers: [],
         bubbles: [{ id: 'b', kind: k, text: '대사', x: 0.5, y: 0.4, tx: 0.3, ty: 0.7, size: 5 }], redactions: [] };
       var blob = await SC.canvas.exportBlob(s, 'png');
       if (!blob || blob.size < 1000) return e + '/' + k + ' 실패';
@@ -535,6 +535,52 @@
   await test('R07', '망가진 설정 값은 기본값으로 되돌린다', function () {
     var s = SC.storage.clean({ lang: '<x>', ratio: '3:2', size: 999, color: 'red', format: 'gif' }), d = SC.storage.DEFAULTS;
     return (s.ratio === d.ratio && s.size === d.size && s.color === d.color && s.format === d.format && s.lang === d.lang) || JSON.stringify(s);
+  });
+
+  /* ---------- 새 기능: 네컷·필름 스트립, 사진에서 색 뽑기, 되돌리기 ---------- */
+  section('새 기능 · 네컷·필름 스트립, 사진에서 색 뽑기, 되돌리기');
+  await test('R08', '네컷·필름 스트립: 네 비율 모두 칸 4개, 빈 칸이 있어도 미리보기와 저장 파일이 픽셀까지 같다', async function () {
+    var b = A.scene.bitmap, notes = [];
+    for (var lay of ['grid', 'strip']) for (var ratio of ['1:1', '4:5', '9:16', '16:9']) {
+      var s = { bitmap: b, cells: [null, b, null, b], layout: lay, ratio: ratio, pan: { x: 0.5, y: 0.5 }, style: { font: 'gothic', size: 8, color: '#FFFFFF', stroke: true, effect: 'subtitle' },
+        texts: [{ id: 'top', text: '그날의 *바다*', x: 0.5, y: 0.1 }, { id: 'bottom', text: '', x: 0.5, y: 0.9 }], stickers: [], bubbles: [], redactions: [],
+        film: SC.storage.cleanFilm({ on: true, stamp: true }) };
+      var wh = SC.canvas.size(ratio), L = SC.canvas.cellRects(s, wh[0], wh[1]);
+      if (L.frames.length !== 4) return lay + ' ' + ratio + ': 칸 ' + L.frames.length + '개';
+      var inside = L.frames.every(function (f) { return f.x >= 0 && f.y >= 0 && f.x + f.w <= wh[0] + 0.5 && f.y + f.h <= wh[1] + 0.5 && f.w > 50 && f.h > 50; });
+      if (!inside) return lay + ' ' + ratio + ': 칸이 그림 밖으로 나감';
+      var blob = await SC.canvas.exportBlob(s, 'png'), cmp = await SC.canvas.compareWithFile(s, blob);
+      if (!cmp.sameSize || cmp.diffPixels !== 0) return lay + ' ' + ratio + ': 다른 픽셀 ' + cmp.diffPixels + '개';
+      // 틀 색: 네컷은 종이색, 필름 스트립은 검은 필름
+      var px = cmp.saved.getContext('2d').getImageData(2, 2, 1, 1).data;
+      if (lay === 'grid' ? px[0] < 240 : px[0] > 40) return lay + ' ' + ratio + ': 틀 색이 다름 ' + px[0];
+      notes.push(lay + ' ' + ratio + ' 0');
+    }
+    return { ok: true, info: '8가지 모두 칸 4개, 다른 픽셀 0개 (' + notes.join(', ') + ')' };
+  });
+  await test('R09', '사진에서 색 뽑기: 빨강·파랑 반반 사진에서 두 색을 뽑고, 고른 색은 템플릿·설정에도 남는다', async function () {
+    var c = canvasOf(300, 200, function (x) { x.fillStyle = '#D23C3C'; x.fillRect(0, 0, 150, 200); x.fillStyle = '#2850C8'; x.fillRect(150, 0, 150, 200); });
+    var r = await A.loadFile(new File([await blobOf(c, 'image/png')], 'two.png', { type: 'image/png' }));
+    var pal = A.palette();
+    function near(hex, rgb) { var v = parseInt(hex.slice(1), 16); return Math.abs((v >> 16) - rgb[0]) + Math.abs(((v >> 8) & 255) - rgb[1]) + Math.abs((v & 255) - rgb[2]) < 30; }
+    var hasRed = pal.some(function (h) { return near(h, [210, 60, 60]); }), hasBlue = pal.some(function (h) { return near(h, [40, 80, 200]); });
+    var keepT = SC.template.clean({ name: 'x', ratio: '1:1', style: { color: pal[0] }, texts: [] }).style.color === pal[0];
+    var keepS = SC.storage.clean({ color: pal[0] }).color === pal[0];
+    var swatches = w.document.querySelectorAll('#paletteRow input').length;
+    return { ok: r.ok && hasRed && hasBlue && keepT && keepS && swatches === pal.length, info: '뽑은 색 ' + pal.join(' ') + ' · 화면 색 버튼 ' + swatches + '개 · 템플릿 유지 ' + keepT + ' · 설정 유지 ' + keepS };
+  });
+  await test('R10', '되돌리기·다시 하기: 문구와 색을 바꾼 뒤 Ctrl+Z로 차례로 돌아가고, 다시 하기로 앞으로 간다 (사진은 그대로)', async function () {
+    var d = w.document, S = A.scene, bmp = S.bitmap;
+    A.histCommit();
+    var t0 = S.texts[0].text, c0 = S.style.color;
+    var ta = d.getElementById('textTop'); ta.value = '되돌리기 확인'; ta.dispatchEvent(new w.Event('input', { bubbles: true })); A.draw(); A.histCommit();
+    d.querySelector('input[name="color"][value="#FFD866"]').click(); A.draw(); A.histCommit();
+    function key(shift) { d.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey: !!shift, bubbles: true })); }
+    key(); var s1 = [A.scene.texts[0].text, A.scene.style.color];
+    key(); var s2 = [A.scene.texts[0].text, A.scene.style.color, d.getElementById('textTop').value];
+    key(true); var s3 = [A.scene.texts[0].text];
+    var ok = s1[0] === '되돌리기 확인' && s1[1] === c0 && s2[0] === t0 && s2[2] === t0 && s3[0] === '되돌리기 확인' && A.scene.bitmap === bmp;
+    return { ok: ok, info: '1번 되돌림 → 색 ' + s1[1] + ' · 2번 → 문구 "' + s2[0] + '" · 다시 하기 → "' + s3[0] + '" · 사진 그대로 ' + (A.scene.bitmap === bmp) };
   });
 
   /* ---------- 마무리 ---------- */

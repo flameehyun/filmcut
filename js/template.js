@@ -60,8 +60,9 @@ SC.template = (function () {
       createdAt: num(t.createdAt, 0, 4e12, Date.now()),
       updatedAt: num(t.updatedAt, 0, 4e12, num(t.createdAt, 0, 4e12, Date.now())),
       ratio: oneOf(t.ratio, A.ratio, '1:1'),
+      layout: oneOf(t.layout, ['single', 'grid', 'strip'], 'single'),
       style: {
-        font: oneOf(st.font, A.font, 'gothic'), size: Math.round(num(st.size, 4, 18, 10)), color: oneOf(st.color, A.color, '#FFFFFF'),
+        font: oneOf(st.font, A.font, 'gothic'), size: Math.round(num(st.size, 4, 18, 10)), color: SC.storage.isColor(st.color) ? st.color : '#FFFFFF',
         stroke: typeof st.stroke === 'boolean' ? st.stroke : true, fit: typeof st.fit === 'boolean' ? st.fit : true, effect: oneOf(st.effect, A.effect, 'subtitle')
       },
       texts: cleanTexts(t.texts),
@@ -102,13 +103,14 @@ SC.template = (function () {
 
   /* ---------- 장면 ↔ 템플릿 ---------- */
   function layoutOf(scene) {
-    return { ratio: scene.ratio, style: scene.style, texts: scene.texts, bubbles: scene.bubbles, stickers: scene.stickers, film: scene.film };
+    return { ratio: scene.ratio, layout: scene.layout || 'single', style: scene.style, texts: scene.texts, bubbles: scene.bubbles, stickers: scene.stickers, film: scene.film };
   }
   function fromScene(scene, name) {
     return clean(Object.assign({ name: name, createdAt: Date.now() }, layoutOf(scene)));
   }
   function applyTo(scene, t) {
     scene.ratio = t.ratio;
+    scene.layout = t.layout || 'single';
     scene.style = Object.assign({}, t.style);
     scene.texts = t.texts.map(function (x) { return Object.assign({}, x); });
     scene.film = Object.assign({}, t.film || SC.storage.cleanFilm(null));

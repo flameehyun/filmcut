@@ -23,7 +23,13 @@ SC.canvas = (function () {
   function size(ratio) { return RATIOS[ratio] || RATIOS['1:1']; }
   function clamp(v, a, b) { return Math.min(Math.max(v, a), b); }
   function font(key, px) { var f = FAMILIES[key] || FAMILIES.gothic; return f[0] + ' ' + Math.round(px) + 'px ' + f[1]; }
-  function accentFor(color) { return color === '#FFD866' ? '#FF9E80' : color === '#111111' ? '#6C4CE0' : '#FFD866'; }
+  // 사진에서 뽑은 색처럼 정해진 5색이 아닌 글자색도 받으므로, 어두운 색인지는 밝기로 판단한다
+  function isDarkColor(c) {
+    var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c || '');
+    if (!m) return false;
+    return (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) / 255 < 0.42;
+  }
+  function accentFor(color) { return color === '#FFD866' ? '#FF9E80' : isDarkColor(color) ? '#6C4CE0' : '#FFD866'; }
   function secondFor(color) { return color === '#FF9E80' ? '#A68CFF' : '#FF9E80'; }
 
   /* ---------- 강조 문법: *단어* ---------- */
@@ -130,7 +136,7 @@ SC.canvas = (function () {
     var edge = W * 0.035; // 사진 가장자리에 붙지 않게 여백
     var cx = clamp(t.x * W, halfW + edge, W - halfW - edge);
     var cy = clamp(t.y * H, halfH, H - halfH - reserveBottom);
-    var dark = st.color === '#111111';
+    var dark = isDarkColor(st.color);
     var fill = st.color, accent = accentFor(st.color);
 
     ctx.save();
@@ -456,13 +462,114 @@ SC.canvas = (function () {
     ctx.restore();
   }
 
+  /* ---------- 여러 컷 레이아웃 (네컷 · 필름 스트립) ---------- */
+  // single: 사진 한 장, grid: 2×2 네컷 사진, strip: 구멍 뚫린 필름 띠에 네 컷
+  var LAYOUTS = ['single', 'grid', 'strip'];
+  var STRIP_INK = '#17140F', STRIP_HOLE = '#EFE6D5', GRID_PAPER = '#FBF8F2';
+  function layoutKind(scene) { return LAYOUTS.indexOf(scene && scene.layout) >= 0 ? scene.layout : 'single'; }
+  // 띠 하나(가로·세로)에 구멍 줄과 컷 칸을 나눈다
+  function stripParts(x, y, w, h, vertical, n) {
+    var across = vertical ? w : h, along = vertical ? h : w;
+    var band = across * (n > 2 ? 0.12 : 0.14), pad = band * 0.32;
+    var fa = across - band * 2, fl = (along - pad * (n + 1)) / n;
+    var frames = [], holes = [];
+    for (var i = 0; i < n; i++) {
+      var o = pad + i * (fl + pad);
+      frames.push(vertical ? { x: x + band, y: y + o, w: fa, h: fl } : { x: x + o, y: y + band, w: fl, h: fa });
+    }
+    var hs = band * 0.38, hl = hs * 1.3, step = hl * 2.1, count = Math.floor((along - step * 0.4) / step);
+    var start = (along - (count - 1) * step) / 2, inset = (band - hs) / 2;
+    for (var k = 0; k < count; k++) {
+      var c = start + k * step;
+      [inset, across - band + inset].forEach(function (a) {
+        holes.push(vertical ? { x: x + a, y: y + c - hl / 2, w: hs, h: hl } : { x: x + c - hl / 2, y: y + a, w: hl, h: hs });
+      });
+    }
+    return { frames: frames, holes: holes };
+  }
+  function cellRects(scene, W, H) {
+    var kind = layoutKind(scene), m, g;
+    if (kind === 'grid') {
+      m = Math.round(Math.min(W, H) * 0.045); g = Math.round(Math.min(W, H) * 0.022);
+      var cw = (W - m * 2 - g) / 2, ch = (H - m * 2 - g) / 2, out = [];
+      for (var r = 0; r < 2; r++) for (var c = 0; c < 2; c++) out.push({ x: m + c * (cw + g), y: m + r * (ch + g), w: cw, h: ch });
+      return { kind: kind, frames: out, holes: [], seams: [] };
+    }
+    if (kind === 'strip') {
+      var a = W / H, parts;
+      if (a < 0.7) { parts = stripParts(0, 0, W, H, true, 4); return { kind: kind, frames: parts.frames, holes: parts.holes, seams: [] }; }
+      if (a > 1.4) { parts = stripParts(0, 0, W, H, false, 4); return { kind: kind, frames: parts.frames, holes: parts.holes, seams: [] }; }
+      // 정사각·세로 4:5는 필름 띠 두 줄을 나란히 (인화 전 밀착 인화지처럼)
+      var half = W / 2, p1 = stripParts(0, 0, half, H, true, 2), p2 = stripParts(half, 0, half, H, true, 2);
+      return { kind: kind, frames: p1.frames.concat(p2.frames), holes: p1.holes.concat(p2.holes), seams: [half] };
+    }
+    return { kind: 'single', frames: [{ x: 0, y: 0, w: W, h: H }], holes: [], seams: [] };
+  }
+  function cellBitmap(scene, i) { return i === 0 ? scene.bitmap : (scene.cells && scene.cells[i]) || null; }
+  // 칸 안에 사진을 꽉 채우고(cover) 넘치는 부분은 pan 비율만큼 잘라 낸다
+  function coverRect(b, cell, pan) {
+    if (!b) return { dx: cell.x, dy: cell.y, dw: cell.w, dh: cell.h, cw: cell.w, ch: cell.h };
+    var s = Math.max(cell.w / b.width, cell.h / b.height), dw = b.width * s, dh = b.height * s;
+    pan = pan || { x: 0.5, y: 0.5 };
+    return { dx: cell.x + (cell.w - dw) * pan.x, dy: cell.y + (cell.h - dh) * pan.y, dw: dw, dh: dh, cw: cell.w, ch: cell.h };
+  }
+  // 몇 번째 칸을 눌렀는지 (칸 밖이면 -1)
+  function cellAt(scene, W, H, p) {
+    var fr = cellRects(scene, W, H).frames;
+    for (var i = 0; i < fr.length; i++) { var f = fr[i]; if (p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h) return i; }
+    return -1;
+  }
+  function framePath(ctx, frames) {
+    ctx.beginPath();
+    frames.forEach(function (f) { ctx.rect(f.x, f.y, f.w, f.h); });
+  }
+  function drawLayoutBase(ctx, W, H, scene, L, opts) {
+    var strip = L.kind === 'strip';
+    ctx.fillStyle = strip ? STRIP_INK : GRID_PAPER;
+    ctx.fillRect(0, 0, W, H);
+    if (strip) {
+      ctx.fillStyle = STRIP_HOLE;
+      L.holes.forEach(function (h) { var p = new Path2D(); roundRectPath(p, h.x, h.y, h.w, h.h, Math.min(h.w, h.h) * 0.22); ctx.fill(p); });
+      ctx.fillStyle = 'rgba(239,230,213,0.16)';
+      L.seams.forEach(function (sx) { ctx.fillRect(sx - 1, 0, 2, H); });
+      // 필름 가장자리 인쇄: 컷 번호
+      ctx.font = '700 ' + Math.round(Math.min(W, H) * 0.022) + 'px Consolas, "Courier New", monospace';
+      ctx.fillStyle = 'rgba(255,138,61,0.85)'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      if (L.frames[1].y > L.frames[0].y) L.frames.forEach(function (f, i) { ctx.fillText(String(i + 1) + (i % 2 ? 'A' : ''), f.x + f.w * 0.03, f.y + f.h + Math.min(W, H) * 0.004); });
+    }
+    L.frames.forEach(function (f, i) {
+      var b = cellBitmap(scene, i);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(f.x, f.y, f.w, f.h); ctx.clip();
+      if (b) {
+        var r = coverRect(b, f, i === 0 ? scene.pan : null);
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(b, r.dx, r.dy, r.dw, r.dh);
+      } else {
+        ctx.fillStyle = strip ? '#2E2924' : '#E6DED0';
+        ctx.fillRect(f.x, f.y, f.w, f.h);
+        if (opts.ui) { // 편집 중에만: 비어 있는 칸에 + 표시 (저장본에는 그리지 않음)
+          var s = Math.min(f.w, f.h) * 0.12, cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+          ctx.strokeStyle = strip ? 'rgba(239,230,213,0.55)' : 'rgba(43,38,33,0.4)';
+          ctx.lineWidth = Math.max(3, s * 0.12); ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(cx - s, cy); ctx.lineTo(cx + s, cy); ctx.moveTo(cx, cy - s); ctx.lineTo(cx, cy + s); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    });
+  }
+
   /* ---------- 장면 ---------- */
+  // 사진 기준 좌표(가리기·스티커 따기)는 언제나 첫 번째 사진 기준이다
   function imageRect(scene, W, H) {
-    var b = scene.bitmap;
-    if (!b) return { dx: 0, dy: 0, dw: W, dh: H };
-    var s = Math.max(W / b.width, H / b.height);
-    var dw = b.width * s, dh = b.height * s;
-    return { dx: (W - dw) * scene.pan.x, dy: (H - dh) * scene.pan.y, dw: dw, dh: dh };
+    var L = cellRects(scene, W, H), f = L.frames[0], b = scene.bitmap;
+    if (L.kind === 'single') {
+      if (!b) return { dx: 0, dy: 0, dw: W, dh: H, cw: W, ch: H };
+      var s = Math.max(W / b.width, H / b.height);
+      var dw = b.width * s, dh = b.height * s;
+      return { dx: (W - dw) * scene.pan.x, dy: (H - dh) * scene.pan.y, dw: dw, dh: dh, cw: W, ch: H };
+    }
+    return coverRect(b, f, scene.pan);
   }
   function redactRect(r, img) {
     return { x: img.dx + r.x * img.dw, y: img.dy + r.y * img.dh, w: r.w * img.dw, h: r.h * img.dh };
@@ -482,29 +589,46 @@ SC.canvas = (function () {
     opts = opts || {};
     var img = imageRect(scene, W, H);
     var boxes = { texts: {}, stickers: {}, bubbles: {} };
+    var L = cellRects(scene, W, H), multi = L.kind !== 'single';
+    var anyPhoto = L.frames.some(function (f, i) { return !!cellBitmap(scene, i); });
     ctx.save();
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = scene.bitmap ? '#FFFFFF' : (opts.placeholder || '#FFFFFF');
-    ctx.fillRect(0, 0, W, H);
-    if (scene.bitmap) {
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(scene.bitmap, img.dx, img.dy, img.dw, img.dh);
+    if (multi) {
+      drawLayoutBase(ctx, W, H, scene, L, opts);
+    } else {
+      ctx.fillStyle = scene.bitmap ? '#FFFFFF' : (opts.placeholder || '#FFFFFF');
+      ctx.fillRect(0, 0, W, H);
+      if (scene.bitmap) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(scene.bitmap, img.dx, img.dy, img.dw, img.dh);
+      }
     }
     var film = scene.film && scene.film.on ? scene.film : null;
-    if (film && scene.bitmap) drawFilm(ctx, W, H, film);
+    if (film && anyPhoto) {
+      // 여러 컷이면 필름 색감은 사진 칸 안에만 (틀·구멍은 그대로)
+      if (multi) { ctx.save(); framePath(ctx, L.frames); ctx.clip(); drawFilm(ctx, W, H, film); ctx.restore(); }
+      else drawFilm(ctx, W, H, film);
+    }
     (scene.stickers || []).forEach(function (s) { boxes.stickers[s.id] = drawSticker(ctx, W, H, s); });
     // 날짜 도장을 찍으면 문구가 도장 자리(아래 가장자리)를 비켜 가도록 아래 여백을 둔다
-    var reserve = film && film.stamp ? Math.min(W, H) * 0.075 : 0;
+    var reserve = film && film.stamp && !multi ? Math.min(W, H) * 0.075 : 0;
     (scene.texts || []).forEach(function (t) { boxes.texts[t.id] = drawTextBlock(ctx, W, H, t, scene.style, reserve); });
     (scene.bubbles || []).forEach(function (b) { boxes.bubbles[b.id] = drawBubble(ctx, W, H, b); });
-    if (film && film.stamp) drawStamp(ctx, W, H, film);
+    if (film && film.stamp) {
+      if (multi) { // 마지막 컷 귀퉁이에 도장
+        var lf = L.frames[L.frames.length - 1];
+        ctx.save(); ctx.translate(lf.x, lf.y); drawStamp(ctx, lf.w, lf.h, film); ctx.restore();
+      } else drawStamp(ctx, W, H, film);
+    }
 
-    // 가리기: 항상 맨 위, 완전히 불투명한 단색
+    // 가리기: 항상 맨 위, 완전히 불투명한 단색 (여러 컷이면 첫 컷 안에서만)
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = REDACT;
+    if (multi) { ctx.save(); ctx.beginPath(); ctx.rect(L.frames[0].x, L.frames[0].y, L.frames[0].w, L.frames[0].h); ctx.clip(); }
     (scene.redactions || []).forEach(function (r) { var rr = redactRect(r, img); ctx.fillRect(rr.x, rr.y, rr.w, rr.h); });
+    if (multi) ctx.restore();
 
     // 편집 중 표시 (저장본에는 그리지 않음)
     if (opts.ui) {
@@ -570,8 +694,8 @@ SC.canvas = (function () {
   }
 
   return {
-    RATIOS: RATIOS, REDACT: REDACT, EFFECTS: EFFECTS, BUBBLES: BUBBLES,
-    size: size, imageRect: imageRect, redactRect: redactRect, render: render, exportBlob: exportBlob, compareWithFile: compareWithFile,
+    RATIOS: RATIOS, REDACT: REDACT, EFFECTS: EFFECTS, BUBBLES: BUBBLES, LAYOUTS: LAYOUTS,
+    size: size, imageRect: imageRect, cellRects: cellRects, cellAt: cellAt, isDarkColor: isDarkColor, redactRect: redactRect, render: render, exportBlob: exportBlob, compareWithFile: compareWithFile,
     parseRuns: parseRuns, preload: preload, getImage: getImage, filmDate: filmDate,
     onImageReady: function (fn) { onImageReady = fn; }
   };

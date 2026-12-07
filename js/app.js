@@ -31,7 +31,9 @@
     stickers: [],
     bubbles: [],
     redactions: [],
-    film: Object.assign({}, settings.film)
+    film: Object.assign({}, settings.film),
+    layout: 'single',
+    cells: [null, null, null, null]
   };
   var photo = { name: '', meta: null, thumbUrl: null };
   // 사진마다 사용 권한 기록 (사진을 바꾸면 새로 기록). 사진과 마찬가지로 어디에도 보내지 않는다.
@@ -182,11 +184,15 @@
     $('#doneCard').hidden = true;
     lasso = [];
     show('edit');
+    try { palette = extractPalette(bitmap); } catch (e) { palette = []; }
+    renderPalette();
     refresh();
     drawCut();
+    histReset(); // 사진이 바뀌면 가린 곳도 비우므로, 되돌리기 기록은 새 사진부터
   }
   // 파일 검사를 모두 통과한 뒤에만 사진을 바꾼다. 실패하면 지금 작업(사진·문구·스티커)은 그대로 두고 이유를 보여 준다.
-  async function loadFile(f) {
+  // cell: 여러 컷 레이아웃에서 2~4번째 칸(1~3)에 넣을 때. 0이거나 없으면 첫 사진(기준 사진)을 바꾼다.
+  async function loadFile(f, cell) {
     if (!f) return { ok: false, code: 'none' };
     var r = await FL.inspect(f);
     if (!r.ok) { showMsg('#loadMsg', rejectReason(r)); return r; }
@@ -198,6 +204,11 @@
       r = { ok: false, code: 'decode', kind: r.kind };
       showMsg('#loadMsg', rejectReason(r));
       return r;
+    }
+    if (cell > 0) {
+      setCell(cell, dec.bitmap);
+      showMsg('#loadMsg', I.t('layout.added', { n: cell + 1 }), true);
+      return { ok: true, kind: r.kind, cell: cell };
     }
     var meta = EX.parse(buf);
     var tb = EX.thumbBlob(buf, meta);
@@ -218,6 +229,9 @@
       var res = await fetch(s.src);
       if (!res.ok) throw new Error('missing');
       var bitmap = await createImageBitmap(await res.blob());
+      // 여러 컷이면 첫 칸이 차 있을 때 다음 빈 칸부터 채운다
+      var slot = isMulti() && scene.bitmap ? nextEmptyCell() : -1;
+      if (slot > 0) { setCell(slot, bitmap); showMsg('#loadMsg', I.t('layout.added', { n: slot + 1 }), true); return; }
       setPhoto(bitmap, { name: I.t(s.key), meta: EX.parse(new ArrayBuffer(0)), thumbUrl: null, rights: { kind: 'own', url: '', basis: '', note: I.t('rights.sampleNote') } });
       showMsg('#loadMsg', I.t('load.sampleOk', { n: ((sampleIdx - 1) % SAMPLES.length) + 1, total: SAMPLES.length }), true);
     } catch (e) { showMsg('#loadMsg', I.t('err.decode')); }
@@ -225,7 +239,10 @@
 
   $('#pickBtn').addEventListener('click', function () { fileInput.click(); });
   $('#sampleBtn').addEventListener('click', loadSample);
-  fileInput.addEventListener('change', function () { loadFile(fileInput.files[0]); fileInput.value = ''; });
+  $('#pickBtn').addEventListener('click', function () { pendingCell = 0; }, true);
+  fileInput.addEventListener('change', function () { var c = pendingCell; pendingCell = 0; loadFile(fileInput.files[0], c); fileInput.value = ''; });
+  // 끌어다 놓기·붙여넣기: 여러 컷이고 첫 칸이 차 있으면 다음 빈 칸으로
+  function dropTarget() { return isMulti() && scene.bitmap ? Math.max(0, nextEmptyCell()) : 0; }
 
   var dragDepth = 0;
   function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
@@ -248,14 +265,14 @@
     dragDepth = 0;
     document.body.classList.remove('is-dragging');
     $('#dropOverlay').hidden = true;
-    loadFile(e.dataTransfer.files[0]);
+    loadFile(e.dataTransfer.files[0], dropTarget());
   });
   document.addEventListener('paste', function (e) {
     var items = (e.clipboardData && e.clipboardData.items) || [];
     for (var i = 0; i < items.length; i++) {
       if (items[i].kind === 'file') {
         e.preventDefault();
-        loadFile(items[i].getAsFile());
+        loadFile(items[i].getAsFile(), dropTarget());
         return;
       }
     }
@@ -271,8 +288,9 @@
     var wh = CV.size(scene.ratio);
     if (pv.width !== wh[0] || pv.height !== wh[1]) { pv.width = wh[0]; pv.height = wh[1]; }
     layout = CV.render(pctx, wh[0], wh[1], scene, { ui: true, sel: sel, activeText: drag && drag.kind === 'text' ? drag.t.id : null, placeholder: slotColor() });
-    $('#emptyHint').hidden = !!scene.bitmap;
+    $('#emptyHint').hidden = !!scene.bitmap || isMulti();
     renderAlbum();
+    histNote();
     // 자동 맞춤으로 글자를 줄였으면 얼마나 줄였는지 알려 준다
     var parts = [];
     [['top', 'text.top'], ['bottom', 'text.bottom']].forEach(function (p) {
@@ -368,7 +386,9 @@
       drag = { kind: 'move', obj: s, offX: p.x - s.x * W, offY: p.y - s.y * H };
       select('sticker', h.id);
     } else {
-      drag = { kind: 'pan', start: p, orig: { x: scene.pan.x, y: scene.pan.y }, img: layout.img };
+      // 여러 컷이면 첫 칸에서만 사진 위치를 옮긴다 (다른 칸은 눌러서 사진 넣기·바꾸기)
+      if (!isMulti() || CV.cellAt(scene, W, H, p) === 0) drag = { kind: 'pan', start: p, orig: { x: scene.pan.x, y: scene.pan.y }, img: layout.img };
+      else pv.classList.remove('dragging');
       if (sel.type) select(null);
     }
     schedule();
@@ -387,7 +407,7 @@
       drag.b.tx = clamp(p.x / W, 0, 1);
       drag.b.ty = clamp(p.y / H, 0, 1);
     } else if (drag.kind === 'pan') {
-      var spareX = W - drag.img.dw, spareY = H - drag.img.dh;
+      var spareX = (drag.img.cw || W) - drag.img.dw, spareY = (drag.img.ch || H) - drag.img.dh;
       if (spareX < -0.5) scene.pan.x = clamp(drag.orig.x + (p.x - drag.start.x) / spareX, 0, 1);
       if (spareY < -0.5) scene.pan.y = clamp(drag.orig.y + (p.y - drag.start.y) / spareY, 0, 1);
     } else if (drag.kind === 'newBox') {
@@ -466,8 +486,9 @@
     $('#sizeOut').textContent = e.target.value;
     saveSettings(); schedule();
   });
+  function setTextColor(c) { scene.style.color = settings.color = c; saveSettings(); schedule(); }
   $$('input[name="color"]').forEach(function (r) {
-    r.addEventListener('change', function () { scene.style.color = settings.color = r.value; saveSettings(); schedule(); });
+    r.addEventListener('change', function () { setTextColor(r.value); });
   });
   $$('input[name="effect"]').forEach(function (r) {
     r.addEventListener('change', function () { scene.style.effect = settings.effect = r.value; saveSettings(); schedule(); });
@@ -1001,6 +1022,144 @@
   });
   $('#centerBtn').addEventListener('click', function () { scene.pan = { x: 0.5, y: 0.5 }; schedule(); });
 
+  /* ---------- 컷 구성: 한 컷 · 네컷 · 필름 스트립 ---------- */
+  // 첫 칸은 scene.bitmap(가리기·스티커 따기 기준 사진), 나머지 칸 사진은 scene.cells[1~3]
+  var pendingCell = 0;
+  function isMulti() { return scene.layout === 'grid' || scene.layout === 'strip'; }
+  function cellPhoto(i) { return i === 0 ? scene.bitmap : scene.cells[i]; }
+  function nextEmptyCell() { for (var i = 1; i < 4; i++) if (!scene.cells[i]) return i; return -1; }
+  function pickForCell(i) {
+    if (i === 0) { $('#pickBtn').click(); return; }
+    pendingCell = i;
+    fileInput.click();
+  }
+  function setCell(i, bitmap) {
+    var old = scene.cells[i];
+    if (old && old.close && old !== bitmap) old.close();
+    scene.cells[i] = bitmap;
+    renderCells();
+    schedule();
+  }
+  function renderCells() {
+    $('#cellBox').hidden = !isMulti();
+    $$('input[name="layout"]').forEach(function (r) { r.checked = r.value === (scene.layout || 'single'); });
+    var list = $('#cellList');
+    list.textContent = '';
+    if (!isMulti()) return;
+    for (var i = 0; i < 4; i++) (function (i) {
+      var has = !!cellPhoto(i), li = el('li', 'cell-item' + (has ? ' is-full' : ''));
+      li.appendChild(el('b', '', I.t('layout.cell', { n: i + 1 })));
+      li.appendChild(el('span', 'cell-state', I.t(has ? 'layout.filled' : 'layout.empty')));
+      li.appendChild(button('btn sm', I.t(has ? 'layout.change' : 'layout.add'), function () { pickForCell(i); }));
+      if (i > 0 && has) li.appendChild(button('btn sm ghost', I.t('layout.remove'), function () { setCell(i, null); }));
+      list.appendChild(li);
+    })(i);
+  }
+  $$('input[name="layout"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      scene.layout = r.value;
+      renderCells();
+      refreshCaption();
+      schedule();
+    });
+  });
+
+  /* ---------- 사진에서 색 뽑기 ---------- */
+  // 사진을 48×48로 줄여 k-평균으로 대표 색 5개를 뽑는다 (너무 비슷한 색은 하나로)
+  function hex2(n) { return ('0' + Math.round(n).toString(16)).slice(-2); }
+  function extractPalette(bitmap) {
+    var N = 48, c = document.createElement('canvas');
+    c.width = N; c.height = N;
+    var x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(bitmap, 0, 0, N, N);
+    var d = x.getImageData(0, 0, N, N).data, px = [];
+    for (var i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
+    px.sort(function (a, b) { return (a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11) - (b[0] * 0.3 + b[1] * 0.59 + b[2] * 0.11); });
+    var K = 6, cen = [], k, j;
+    for (k = 0; k < K; k++) cen.push(px[Math.floor((k + 0.5) / K * px.length)].slice());
+    var cnt = [];
+    for (var it = 0; it < 8; it++) {
+      var sum = cen.map(function () { return [0, 0, 0]; }); cnt = cen.map(function () { return 0; });
+      for (j = 0; j < px.length; j++) {
+        var p = px[j], best = 0, bd = Infinity;
+        for (k = 0; k < K; k++) { var dr = p[0] - cen[k][0], dg = p[1] - cen[k][1], db = p[2] - cen[k][2], dd = dr * dr + dg * dg + db * db; if (dd < bd) { bd = dd; best = k; } }
+        sum[best][0] += p[0]; sum[best][1] += p[1]; sum[best][2] += p[2]; cnt[best]++;
+      }
+      for (k = 0; k < K; k++) if (cnt[k]) cen[k] = [sum[k][0] / cnt[k], sum[k][1] / cnt[k], sum[k][2] / cnt[k]];
+    }
+    var order = cen.map(function (c, k) { return { c: c, n: cnt[k] }; }).filter(function (o) { return o.n > 0; }).sort(function (a, b) { return b.n - a.n; });
+    var out = [];
+    order.forEach(function (o) {
+      if (out.length >= 5) return;
+      var near = out.some(function (q) { return Math.hypot(q.c[0] - o.c[0], q.c[1] - o.c[1], q.c[2] - o.c[2]) < 38; });
+      if (!near) out.push(o);
+    });
+    return out.map(function (o) { return ('#' + hex2(o.c[0]) + hex2(o.c[1]) + hex2(o.c[2])).toUpperCase(); });
+  }
+  var palette = [];
+  function renderPalette() {
+    var row = $('#paletteRow');
+    row.textContent = '';
+    $('#paletteBox').hidden = !palette.length;
+    palette.forEach(function (hex, i) {
+      var lb = el('label', 'swatch'), inp = document.createElement('input'), dot = el('span', 'dot');
+      inp.type = 'radio'; inp.name = 'color'; inp.value = hex; inp.checked = scene.style.color === hex;
+      inp.addEventListener('change', function () { setTextColor(hex); });
+      dot.style.background = hex; // CSSOM으로 색 지정 (인라인 style 속성은 CSP로 막혀 있음)
+      lb.appendChild(inp); lb.appendChild(dot); lb.appendChild(el('span', 'sr', I.t('color.pick', { n: i + 1 }) + ' ' + hex));
+      row.appendChild(lb);
+    });
+  }
+
+  /* ---------- 되돌리기 · 다시 하기 ---------- */
+  // 편집 상태(사진 픽셀 제외)를 글자로 찍어 두고, 바뀔 때마다 잠깐 기다렸다가 한 단계로 쌓는다 (글자 입력은 한 덩어리로)
+  var hist = [], hi = -1, histTimer = 0, HIST_MAX = 60;
+  function snapshot() {
+    return JSON.stringify({ ratio: scene.ratio, layout: scene.layout, pan: scene.pan, style: scene.style, texts: scene.texts, stickers: scene.stickers, bubbles: scene.bubbles, redactions: scene.redactions, film: scene.film });
+  }
+  function histButtons() { $('#undoBtn').disabled = hi <= 0; $('#redoBtn').disabled = hi >= hist.length - 1; }
+  function histReset() { clearTimeout(histTimer); histTimer = 0; hist = [snapshot()]; hi = 0; histButtons(); }
+  function histCommit() {
+    clearTimeout(histTimer); histTimer = 0;
+    var s = snapshot();
+    if (s === hist[hi]) return;
+    hist = hist.slice(0, hi + 1);
+    hist.push(s);
+    if (hist.length > HIST_MAX) hist.shift();
+    hi = hist.length - 1;
+    histButtons();
+  }
+  function histNote() {
+    if (drag || hi < 0) return;
+    if (snapshot() === hist[hi]) { clearTimeout(histTimer); histTimer = 0; return; }
+    clearTimeout(histTimer);
+    histTimer = setTimeout(histCommit, 400);
+  }
+  function histGo(step) {
+    if (histTimer) histCommit();
+    var to = hi + step;
+    if (to < 0 || to >= hist.length) return;
+    hi = to;
+    var s = JSON.parse(hist[hi]);
+    ['ratio', 'layout', 'pan', 'style', 'texts', 'stickers', 'bubbles', 'redactions', 'film'].forEach(function (k) { scene[k] = s[k]; });
+    sel = { type: null };
+    syncControls();
+    renderCells();
+    refresh();
+    histButtons();
+    toast(I.t(step < 0 ? 'edit.undone' : 'edit.redone'));
+  }
+  $('#undoBtn').addEventListener('click', function () { histGo(-1); });
+  $('#redoBtn').addEventListener('click', function () { histGo(1); });
+  document.addEventListener('keydown', function (e) {
+    if (!(e.ctrlKey || e.metaKey) || view !== 'edit') return;
+    var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+    if (typing && t.type !== 'radio' && t.type !== 'checkbox' && t.type !== 'range') return; // 글자 칸 안에서는 브라우저 기본 되돌리기
+    var k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); histGo(-1); }
+    else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); histGo(1); }
+  });
+
   /* ---------- 가리기 ---------- */
   function removeRedaction(i) {
     scene.redactions.splice(i, 1);
@@ -1263,7 +1422,15 @@
     if (!sb.disabled) sb.textContent = n > 1 ? I.t('check.saveN', { n: n }) : I.t('check.save');
   }
   $$('input[name="saveRatio"]').forEach(function (r) { r.addEventListener('change', updateSaveLabel); });
-  pv.addEventListener('click', function () { if (!scene.bitmap) $('#pickBtn').click(); });
+  pv.addEventListener('click', function (e) {
+    if (isMulti()) {
+      // 빈 칸을 누르면 그 칸에 사진 넣기 (글자·스티커·말풍선을 누른 경우는 제외)
+      var p = pointOf(e), i = CV.cellAt(scene, pv.width, pv.height, p);
+      if (i >= 0 && !cellPhoto(i) && hitTest(p).type === 'photo' && tool !== 'redact') pickForCell(i);
+      return;
+    }
+    if (!scene.bitmap) $('#pickBtn').click();
+  });
   $('#toCheckBtn').addEventListener('click', async function () {
     if (!scene.bitmap) { showMsg('#loadMsg', I.t('err.needPhoto')); return; }
     // 찰칵: 셔터를 누르면 미리보기가 하얗게 번쩍인 뒤 저장 화면으로 넘어간다
@@ -1358,7 +1525,7 @@
       updateSaveLabel();
     }
   });
-  $('#againBtn').addEventListener('click', function () { show('edit'); fileInput.click(); });
+  $('#againBtn').addEventListener('click', function () { show('edit'); pendingCell = 0; fileInput.click(); });
   $('#editMoreBtn').addEventListener('click', function () { show('edit'); });
   $('#copyRightsBtn').addEventListener('click', function () {
     var text = [I.t('rights.label') + ': ' + rightsSummary().text].concat(
@@ -1414,6 +1581,8 @@
     renderTemplateList();
     syncRights();
     syncFilm();
+    renderCells();
+    renderPalette();
     if (view === 'check') buildCheck();
     updateSaveLabel();
     schedule();
@@ -1425,12 +1594,14 @@
   var startLang = settings.lang || (['ko', 'zh', 'ja'].indexOf(nav) >= 0 ? nav : (nav === 'en' ? 'en' : 'ko'));
   setLang(startLang, false);
   show('edit');
+  histReset();
 
   // 자동 테스트(tests.html)가 화면과 같은 경로로 기능을 부르기 위한 창구
   SC.app = {
     scene: scene, loadFile: loadFile, loadSample: loadSample, draw: draw, select: select,
     createTemplate: createTemplate, loadTemplate: loadTemplate, updateTemplate: updateTemplate, deleteTemplate: deleteTemplate,
     importTemplateText: importTemplateText, templates: function () { return templates.slice(); },
-    lastReports: function () { return lastReports; }
+    lastReports: function () { return lastReports; },
+    palette: function () { return palette.slice(); }, histCommit: histCommit
   };
 })();

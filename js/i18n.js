@@ -119,6 +119,12 @@ SC.i18n = (function () {
 
       'size.title': '비율', 'ratio.1:1': '피드', 'ratio.4:5': '세로', 'ratio.9:16': '스토리', 'ratio.16:9': '썸네일',
       'size.pan': '사진을 끌어서 보이는 부분을 고를 수 있어요.', 'size.center': '사진 가운데로',
+      'layout.title': '컷 구성', 'layout.single': '한 컷', 'layout.grid': '네컷', 'layout.strip': '필름 스트립',
+      'layout.hint': '빈 칸을 누르면 그 칸에 사진을 넣어요. 첫 번째 칸은 ‘사진 불러오기’로 바꿔요.',
+      'layout.cell': '{n}컷', 'layout.empty': '비어 있음', 'layout.filled': '사진 있음', 'layout.add': '사진 넣기', 'layout.change': '바꾸기', 'layout.remove': '빼기',
+      'layout.added': '{n}컷에 사진을 넣었어요', 'layout.needFirst': '첫 번째 칸부터 사진을 넣어 주세요',
+      'color.fromPhoto': '사진에서 뽑은 색', 'color.pick': '사진 색 {n}',
+      'edit.undo': '되돌리기 (Ctrl+Z)', 'edit.redo': '다시 하기 (Ctrl+Shift+Z)', 'edit.undone': '되돌렸어요', 'edit.redone': '다시 했어요',
 
       'redact.hint': '사진 위에서 끌어서 가릴 곳을 덮어요.',
       'redact.why': '단색으로 덮어 원래 내용을 되살릴 수 없어요.',
@@ -309,6 +315,12 @@ SC.i18n = (function () {
 
       'size.title': 'Ratio', 'ratio.1:1': 'Feed', 'ratio.4:5': 'Portrait', 'ratio.9:16': 'Story', 'ratio.16:9': 'Thumbnail',
       'size.pan': 'Drag the photo to choose what shows.', 'size.center': 'Center the photo',
+      'layout.title': 'Layout', 'layout.single': 'Single', 'layout.grid': '4-cut', 'layout.strip': 'Film strip',
+      'layout.hint': 'Tap an empty cell to put a photo in it. Change the first cell with ‘Open photo’.',
+      'layout.cell': 'Cut {n}', 'layout.empty': 'Empty', 'layout.filled': 'Photo added', 'layout.add': 'Add photo', 'layout.change': 'Change', 'layout.remove': 'Remove',
+      'layout.added': 'Added a photo to cut {n}', 'layout.needFirst': 'Add a photo to the first cell first',
+      'color.fromPhoto': 'Colors from your photo', 'color.pick': 'Photo color {n}',
+      'edit.undo': 'Undo (Ctrl+Z)', 'edit.redo': 'Redo (Ctrl+Shift+Z)', 'edit.undone': 'Undone', 'edit.redone': 'Redone',
 
       'redact.hint': 'Drag on the photo to cover what should stay private.',
       'redact.why': 'A solid cover cannot be reversed.',
