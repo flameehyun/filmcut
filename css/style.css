@@ -24,18 +24,18 @@
   --sheet: var(--panel); --mint-ink: var(--ok); --peach-ink: var(--bad); --peach: var(--bad-soft);
   color-scheme: light;
   /* 앨범 속지 (라이트 = 미색 앨범) */
-  --album-page: #F5F0E6; --album-ink: #1D1D22; --album-muted: #8A8478; --album-corner: #2B2621; --album-edge: rgba(43, 38, 33, 0.12);
+  --album-page: #F5F0E6; --album-ink: #1D1D22; --album-muted: #8A8478; --album-corner: #2B2621; --album-edge: rgba(43, 38, 33, 0.12); --album-slot: #E6DED0;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0D0D0F; --bg-glow: #1C1A1E; --panel: #161618; --panel-2: #1E1E22; --line: #2B2B31;
   --ink: #F2EFEA; --muted: #9A968F; --accent: #FF8A3D; --accent-ink: #1A0E05; --accent-soft: rgba(255, 138, 61, 0.14);
   --yellow: #F6C344; --ok: #7BD88F; --ok-soft: rgba(123, 216, 143, 0.12); --warn: #FFC56B; --warn-soft: rgba(255, 197, 107, 0.12);
-  --bad: #FF8A80; --bad-soft: rgba(255, 138, 128, 0.12); --shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.9); --album-page: #2E2823; --album-ink: #EDE3D3; --album-muted: #A8998A; --album-corner: #16120F; --album-edge: rgba(0, 0, 0, 0.5); color-scheme: dark } }
+  --bad: #FF8A80; --bad-soft: rgba(255, 138, 128, 0.12); --shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.9); --album-page: #2E2823; --album-ink: #EDE3D3; --album-muted: #A8998A; --album-corner: #16120F; --album-edge: rgba(0, 0, 0, 0.5); --album-slot: #3A332C; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0D0D0F; --bg-glow: #1C1A1E; --panel: #161618; --panel-2: #1E1E22; --line: #2B2B31;
   --ink: #F2EFEA; --muted: #9A968F; --accent: #FF8A3D; --accent-ink: #1A0E05; --accent-soft: rgba(255, 138, 61, 0.14);
   --yellow: #F6C344; --ok: #7BD88F; --ok-soft: rgba(123, 216, 143, 0.12); --warn: #FFC56B; --warn-soft: rgba(255, 197, 107, 0.12);
-  --bad: #FF8A80; --bad-soft: rgba(255, 138, 128, 0.12); --shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.9); --album-page: #2E2823; --album-ink: #EDE3D3; --album-muted: #A8998A; --album-corner: #16120F; --album-edge: rgba(0, 0, 0, 0.5); color-scheme: dark }
+  --bad: #FF8A80; --bad-soft: rgba(255, 138, 128, 0.12); --shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.9); --album-page: #2E2823; --album-ink: #EDE3D3; --album-muted: #A8998A; --album-corner: #16120F; --album-edge: rgba(0, 0, 0, 0.5); --album-slot: #3A332C; color-scheme: dark }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -221,8 +221,12 @@ output { font: 700 11.5px var(--f-mono); color: var(--ink); }
 .album-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; width: 100%; padding-top: 6px; }
 .album-title { position: relative; padding-top: 12px; font: 400 15px/1.3 Batang, AppleMyungjo, "Noto Serif KR", Georgia, serif; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .album-title::before { content: ""; position: absolute; left: 0; top: 0; width: 46px; height: 1px; background: currentColor; opacity: .7; }
+.album .emptyhint { inset: 0; color: var(--album-muted); font: 500 14px/1.6 Batang, AppleMyungjo, "Noto Serif KR", Georgia, serif; padding: 0 40px; }
+.album .emptyhint::before { content: ""; position: absolute; inset: 16px; border: 1.5px dashed var(--album-muted); border-radius: 4px; opacity: .55; }
+.album .film-photo:has(.emptyhint:not([hidden])) #preview { cursor: pointer; }
+.check .album { width: 100%; }
 .album-meta { font: 500 11px var(--f-mono); color: var(--album-muted); letter-spacing: .04em; white-space: nowrap; }
-.film-photo canvas { display: block; max-width: 100%; height: auto; width: auto; background: #DCD7E8; }
+.film-photo canvas { display: block; max-width: 100%; height: auto; width: auto; background: var(--album-slot); }
 #preview { max-height: calc(100vh - 370px); min-height: 220px; touch-action: none; cursor: grab; }
 #preview.redact { cursor: crosshair; }
 #preview.dragging { cursor: grabbing; }
@@ -369,7 +373,7 @@ output { font: 700 11.5px var(--f-mono); color: var(--ink); }
 .ef { display: grid; gap: 4px; justify-items: center; padding: 4px 4px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); }
 .ef small { font-size: 11.5px; color: var(--muted); font-weight: 600; }
 .ef-pic { display: grid; place-items: center; width: 100%; height: 40px; border-radius: 8px; font-style: normal; font-size: 15px; color: #FFFFFF;
-  background: linear-gradient(160deg, #6F93B8 0%, #A7B9C9 45%, #C9A27A 100%); overflow: hidden; }
+  background: #4F6E86 url(../assets/sample-sea.jpg) center 62% / cover no-repeat; overflow: hidden; }
 .ef-subtitle { font-weight: 700; text-shadow: 0 1px 6px rgba(0,0,0,.85); }
 .ef-memo { font-family: Batang, "AppleMyungjo", "Noto Serif KR", serif; font-size: 13px; color: #FBF6EC; text-shadow: 0 1px 6px rgba(0,0,0,.7); justify-items: start; padding-left: 10px; place-items: center start; }
 .ef-label { font-weight: 700; font-size: 13px; background: rgba(17,17,17,.62); padding: 2px 9px; border-radius: 7px; }

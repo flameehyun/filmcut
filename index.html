@@ -380,10 +380,23 @@
     <!-- 저장 -->
     <section class="view check" id="viewCheck" hidden>
       <div class="side">
-        <figure class="film">
-          <div class="film-photo"><canvas id="checkPreview" width="540" height="540"></canvas></div>
-          <figcaption id="checkCaption"></figcaption>
-        </figure>
+        <div class="album">
+          <div class="album-head">
+            <span class="album-no" id="checkNo">No. 01</span>
+            <span class="album-date" id="checkDate"></span>
+            <span class="album-dot" aria-hidden="true"></span>
+          </div>
+          <figure class="film">
+            <div class="film-photo">
+              <canvas id="checkPreview" width="540" height="540"></canvas>
+              <span class="pc tl" aria-hidden="true"></span><span class="pc tr" aria-hidden="true"></span><span class="pc bl" aria-hidden="true"></span><span class="pc br" aria-hidden="true"></span>
+            </div>
+            <figcaption class="album-foot">
+              <span class="album-title" id="checkTitle"></span>
+              <span class="album-meta" id="checkCaption"></span>
+            </figcaption>
+          </figure>
+        </div>
       </div>
       <div class="checkmain">
         <h2 data-i18n="check.title">이대로 저장할까요?</h2>

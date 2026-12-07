@@ -100,6 +100,7 @@
     settings.theme = next;
     saveSettings();
     updateThemeBtn();
+    schedule(); // 빈 자리 색이 테마를 따라가도록 다시 그림
   });
   if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateThemeBtn);
 
@@ -232,12 +233,14 @@
 
   /* ---------- 미리보기 그리기 ---------- */
   var raf = 0;
+  // 사진이 없을 때 빈 자리 색: 앨범 속지에 맞춰 테마마다 다르게
+  function slotColor() { return getComputedStyle(document.documentElement).getPropertyValue('--album-slot').trim() || '#3A332C'; }
   function draw() {
     if (view !== 'edit') return;
     // 미리보기 캔버스는 저장 파일과 같은 픽셀 크기로 그린다(화면에서는 CSS로 줄여 보여 줌)
     var wh = CV.size(scene.ratio);
     if (pv.width !== wh[0] || pv.height !== wh[1]) { pv.width = wh[0]; pv.height = wh[1]; }
-    layout = CV.render(pctx, wh[0], wh[1], scene, { ui: true, sel: sel, activeText: drag && drag.kind === 'text' ? drag.t.id : null, placeholder: '#DCD7E8' });
+    layout = CV.render(pctx, wh[0], wh[1], scene, { ui: true, sel: sel, activeText: drag && drag.kind === 'text' ? drag.t.id : null, placeholder: slotColor() });
     $('#emptyHint').hidden = !!scene.bitmap;
     renderAlbum();
     // 자동 맞춤으로 글자를 줄였으면 얼마나 줄였는지 알려 준다
@@ -1210,6 +1213,9 @@
     CV.render(cx, wh[0], wh[1], scene, {});
     cx.restore();
     $('#checkCaption').textContent = wh[0] + ' × ' + wh[1];
+    $('#checkNo').textContent = $('#albumNo').textContent;
+    $('#checkDate').textContent = $('#albumDate').textContent;
+    $('#checkTitle').textContent = $('#albumTitle').textContent;
     var rs = rightsSummary(), cr = $('#checkRights');
     cr.textContent = I.t('rights.label') + ': ' + rs.text;
     cr.className = 'rights-status' + (rs.ok ? ' ok' : '');
@@ -1225,6 +1231,7 @@
     if (!sb.disabled) sb.textContent = n > 1 ? I.t('check.saveN', { n: n }) : I.t('check.save');
   }
   $$('input[name="saveRatio"]').forEach(function (r) { r.addEventListener('change', updateSaveLabel); });
+  pv.addEventListener('click', function () { if (!scene.bitmap) $('#pickBtn').click(); });
   $('#toCheckBtn').addEventListener('click', async function () {
     if (!scene.bitmap) { showMsg('#loadMsg', I.t('err.needPhoto')); return; }
     // 찰칵: 셔터를 누르면 미리보기가 하얗게 번쩍인 뒤 저장 화면으로 넘어간다
