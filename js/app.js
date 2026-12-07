@@ -1135,7 +1135,9 @@
   var DATE_LOCALE = { ko: 'ko-KR', en: 'en-US', zh: 'zh-CN', ja: 'ja-JP' };
   function renderAlbum() {
     var lang = I.get(), d = new Date();
-    if (scene.film && scene.film.on && scene.film.stamp && /^\d{4}-\d{2}-\d{2}$/.test(scene.film.date || '')) d = new Date(scene.film.date + 'T12:00:00');
+    // 필름 날짜 도장('26 08 14 꼴)을 켰으면 그 날짜로
+    var m = scene.film && scene.film.on && scene.film.stamp ? /^'?(\d{2}|\d{4})[ .\-\/](\d{1,2})[ .\-\/](\d{1,2})$/.exec((scene.film.date || '').trim()) : null;
+    if (m) { var yy = m[1].length === 2 ? 2000 + +m[1] : +m[1], dd = new Date(yy, +m[2] - 1, +m[3], 12); if (!isNaN(dd)) d = dd; }
     var date = '';
     try { date = new Intl.DateTimeFormat(DATE_LOCALE[lang] || 'ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }).format(d); } catch (e) { date = d.toISOString().slice(0, 10); }
     var raw = '';

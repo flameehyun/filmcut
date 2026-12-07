@@ -393,9 +393,9 @@
   });
 
   // 공개되는 파일 목록 (배포 사이트에 올라가는 것 전부)
-  var PUBLIC_IMAGES = SAMPLES.concat(['docs/screenshot-edit.jpg', 'assets/sample-sea.jpg', 'assets/sample-daisy.jpg', 'assets/sample-river.jpg', 'favicon.svg']);
+  var PUBLIC_IMAGES = SAMPLES.concat(['assets/sample-sea.jpg', 'assets/sample-daisy.jpg', 'assets/sample-river.jpg', 'favicon.svg']);
   var PUBLIC_TEXT = ['index.html', 'tests.html', 'README.md', 'css/style.css', 'css/tests.css', 'js/app.js', 'js/canvas.js', 'js/exif.js', 'js/files.js', 'js/i18n.js',
-    'js/storage.js', 'js/suggest.js', 'js/template.js', 'js/tests.js', 'js/test-ns.js', 'js/theme-init.js', 'docs/기획서.html', 'docs/검사표.md', 'favicon.svg'];
+    'js/storage.js', 'js/suggest.js', 'js/cutout.js', 'js/template.js', 'js/tests.js', 'js/test-ns.js', 'js/theme-init.js', 'docs/기획서.html', 'docs/검사표.md', 'favicon.svg'];
   async function fetchText(p) { var r = await fetch(encodeURI(p), { cache: 'no-store' }); return r.ok ? r.text() : null; }
   await test('T03-C28', '공개 이미지의 위치 정보 메타데이터가 0건이다', async function () {
     var out = [], bad = 0;
