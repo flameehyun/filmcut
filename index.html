@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="필름한컷 로고와 이름, 아래에 바다·들꽃·강가 사진이 담긴 필름 스트립">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://flameehyun.github.io/filmcut/og-image.png">
-<link rel="icon" href="favicon.svg?v=20261207" type="image/svg+xml">
+<link rel="icon" href="favicon.svg?v=20261207b" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme-init.js"></script>
 </head>
@@ -33,15 +33,12 @@
           <mask id="markFilm"><rect width="32" height="32" fill="#fff"/><g fill="#000"><rect x="14" y="11" width="1.8" height="1.6" rx=".4"/><rect x="18" y="11" width="1.8" height="1.6" rx=".4"/><rect x="22" y="11" width="1.8" height="1.6" rx=".4"/><rect x="26" y="11" width="1.8" height="1.6" rx=".4"/><rect x="14" y="21.4" width="1.8" height="1.6" rx=".4"/><rect x="18" y="21.4" width="1.8" height="1.6" rx=".4"/><rect x="22" y="21.4" width="1.8" height="1.6" rx=".4"/><rect x="26" y="21.4" width="1.8" height="1.6" rx=".4"/><rect x="14" y="13.6" width="14.4" height="6.8" rx="1"/></g></mask>
           <mask id="markCan"><rect width="32" height="32" fill="#fff"/><rect x="3.4" y="13" width="7.2" height="8" rx="1" fill="#000"/></mask>
         </defs>
-        <!-- 브라우저 탭 아이콘(favicon.svg)과 같은 그림: 어두운 타일 위 필름 통 + 필름 한 컷 -->
-        <rect width="32" height="32" rx="7.5" fill="#24201C"/>
-        <g transform="translate(4 4.2) scale(.75)">
-          <path fill="#F3EBDD" d="M11 10h17a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H11z" mask="url(#markFilm)"/>
-          <circle fill="#FF8A3D" cx="25" cy="15.5" r="1.2"/>
-          <path fill="#FF8A3D" d="M14 20.4l4-3.4 3 2.3 2.4-1.7 5 2.8z"/>
-          <rect fill="#FF8A3D" x="2" y="7" width="10" height="20" rx="2.5" mask="url(#markCan)"/>
-          <rect fill="#F3EBDD" x="4.5" y="4.5" width="5" height="3" rx="1"/>
-        </g>
+        <!-- 브라우저 탭 아이콘(favicon.svg)과 같은 그림: 필름 통 + 필름 한 컷 -->
+        <path class="m-ink" d="M11 10h17a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H11z" mask="url(#markFilm)"/>
+        <circle class="m-acc" cx="25" cy="15.5" r="1.2"/>
+        <path class="m-acc" d="M14 20.4l4-3.4 3 2.3 2.4-1.7 5 2.8z"/>
+        <rect class="m-acc" x="2" y="7" width="10" height="20" rx="2.5" mask="url(#markCan)"/>
+        <rect class="m-ink" x="4.5" y="4.5" width="5" height="3" rx="1"/>
       </svg>
       <span data-i18n="app.name">필름한컷</span>
     </a>
